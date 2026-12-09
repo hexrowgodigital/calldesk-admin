@@ -7,4 +7,6 @@ Admin and manager login page for the JMJ CallDesk telecalling app. One file, `in
 - **Leads:** Excel/CSV upload with duplicate merge (DND/Death never touched), split by calls per day, bulk reassign and retag.
 - **Templates & campaigns:** WhatsApp templates, campaigns, idle alert, talk-time goal, working hours.
 
-Login is checked inside the database; every change goes through admin functions that check the session (see `supabase-telecaller-setup.sql`, section 8, in the app repo). The page holds only Supabase's publishable key, which is meant to be public.
+**Logging in:** paste your JMJ CRM key (the Access_Key from the CRM Staff tab, the same one the WhatsApp CRM extension uses). Only Role = Admin in the CRM, or an admin/manager here, gets in. Mobile number or email + PIN also works.
+
+Login is checked inside the database; every change goes through admin functions that check the session (see `supabase-telecaller-setup.sql`, sections 8 and 9, in the app repo). The page holds only Supabase's publishable key, which is meant to be public.

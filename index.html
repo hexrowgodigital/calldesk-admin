@@ -43,6 +43,9 @@
   input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
   .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
   .error { color: var(--red); font-size: 13px; margin: 8px 0 0; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--bg); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+  .seg button { border: 0; background: none; border-radius: 9px; padding: 8px 6px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .seg button[aria-selected=true] { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(17,24,39,.12); }
   .check { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; cursor: pointer; }
   .check input { margin-top: 3px; accent-color: var(--brand); }
 
@@ -187,15 +190,27 @@
       </div>
       <div><h1>CallDesk Admin</h1><p>JMJ telecalling · admins &amp; managers</p></div>
     </div>
-    <label class="field"><span>Mobile number or email</span>
-      <input type="text" id="loginId" autocomplete="username" inputmode="email" required placeholder="98765 43210">
-    </label>
-    <label class="field"><span>PIN</span>
-      <input type="password" id="loginPin" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" maxlength="6" required placeholder="••••">
-    </label>
+    <div class="seg" role="tablist" aria-label="How to log in">
+      <button type="button" role="tab" id="modeKey" aria-selected="true">CRM key</button>
+      <button type="button" role="tab" id="modePin" aria-selected="false">Mobile + PIN</button>
+    </div>
+    <div id="keyFields">
+      <label class="field"><span>Your JMJ CRM key</span>
+        <input type="password" id="loginKey" autocomplete="current-password" spellcheck="false" placeholder="Access_Key from the CRM Staff tab">
+      </label>
+      <p class="hint" style="margin:-4px 0 8px">The same key you use in the JMJ WhatsApp CRM extension. Only staff with Role = Admin in the CRM get in.</p>
+    </div>
+    <div id="pinFields" hidden>
+      <label class="field"><span>Mobile number or email</span>
+        <input type="text" id="loginId" autocomplete="username" inputmode="email" placeholder="98765 43210">
+      </label>
+      <label class="field"><span>PIN</span>
+        <input type="password" id="loginPin" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••">
+      </label>
+    </div>
     <p class="error" id="loginError" hidden></p>
     <button class="btn block" id="loginBtn" type="submit" style="margin-top:8px">Log in</button>
-    <p class="hint" style="margin-top:14px">Telecallers log in on the CallDesk app, not here. 10 wrong PINs lock a number for 15 minutes.</p>
+    <p class="hint" style="margin-top:14px">Telecallers log in on the CallDesk app, not here. Repeated wrong attempts lock logins for 15 minutes.</p>
   </form>
 </div>
 
@@ -362,24 +377,44 @@ function showLogin(message) {
   $('#loginView').hidden = false;
   const e = $('#loginError');
   e.hidden = !message; e.textContent = message || '';
-  setTimeout(() => $('#loginId').focus(), 30);
+  setTimeout(() => (loginByKey ? $('#loginKey') : $('#loginId')).focus(), 30);
 }
+
+let loginByKey = load('calldesk_admin_login_mode') !== 'pin';
+function setLoginMode(byKey) {
+  loginByKey = byKey;
+  store('calldesk_admin_login_mode', byKey ? 'key' : 'pin');
+  $('#modeKey').setAttribute('aria-selected', String(byKey));
+  $('#modePin').setAttribute('aria-selected', String(!byKey));
+  $('#keyFields').hidden = !byKey;
+  $('#pinFields').hidden = byKey;
+  $('#loginError').hidden = true;
+}
+$('#modeKey').onclick = () => { setLoginMode(true); $('#loginKey').focus(); };
+$('#modePin').onclick = () => { setLoginMode(false); $('#loginId').focus(); };
+setLoginMode(loginByKey);
 
 $('#loginForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const id = $('#loginId').value.trim();
   const pin = $('#loginPin').value.trim();
+  const key = $('#loginKey').value.trim();
   const errEl = $('#loginError');
   errEl.hidden = true;
-  if (!id || !pin) return;
+  if (loginByKey ? !key : (!id || !pin)) return;
   const btn = $('#loginBtn');
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
   try {
-    const res = await rpc('admin_login', { p_login: id, p_pin: pin });
-    if (!res || !res.session_token) throw new Error('Mobile number / email or PIN is incorrect.');
-    session = { token: res.session_token, id: res.id, name: res.name, role: res.role, defaultPin: !!res.default_pin };
+    const res = loginByKey
+      ? await rpc('admin_login_crm', { p_key: key })
+      : await rpc('admin_login', { p_login: id, p_pin: pin });
+    if (!res || !res.session_token) {
+      throw new Error(loginByKey ? 'The CRM did not accept this key, or this person is switched off in the CRM.' : 'Mobile number / email or PIN is incorrect.');
+    }
+    session = { token: res.session_token, id: res.id, name: res.name, role: res.role, defaultPin: !loginByKey && !!res.default_pin };
     store(SESSION_KEY, session);
     $('#loginPin').value = '';
+    $('#loginKey').value = '';
     await startApp();
   } catch (e) {
     errEl.textContent = e.message; errEl.hidden = false;
