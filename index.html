@@ -377,6 +377,7 @@ let templates = [];
 let settings = {};
 let activeTab = 'monitor';
 let monitorTimer = null;
+let sheetMarked = {};              // user id -> marked on the attendance sheet today
 const staffById = () => Object.fromEntries(staff.map((s) => [s.id, s]));
 const isAdmin = () => session && session.role === 'admin';
 const telecallers = () => staff.filter((s) => s.role === 'telecaller');
@@ -469,12 +470,29 @@ async function refreshBasics() {
     select('campaigns', 'select=*&order=created_at.desc'),
     select('whatsapp_templates', 'select=*&order=title.asc'),
     select('app_settings', 'select=*&id=eq.1'),
+    loadCampaignInfo(),
   ]);
   staff = Array.isArray(st) ? st : [];
   campaigns = camp.rows;
   templates = tpl.rows;
   settings = set.rows[0] || {};
 }
+
+// Campaign members ("hand out as members call"), from admin_campaigns() — database section 11.
+let campaignInfo = {};       // campaign id -> { members: [user ids], waiting, held, with_people, total }
+let campaignsReady = null;   // false = database not updated yet: no member options shown
+async function loadCampaignInfo() {
+  try {
+    const res = await admin('admin_campaigns');
+    campaignInfo = Object.fromEntries((Array.isArray(res) ? res : []).map((c) => [c.id, c]));
+    campaignsReady = true;
+  } catch (e) {
+    if (e.code === 'PGRST202' || /admin_campaigns|schema cache/i.test(e.message)) { campaignsReady = false; campaignInfo = {}; }
+  }
+}
+const campaignMembers = (id) => ((campaignInfo[id] || {}).members || []);
+const memberChoices = () => staff.filter((s) => s.is_active && s.role !== 'admin');
+const attendanceReady = () => staff.some((s) => 'attendance_sheet' in s);
 
 function renderGlobalNotice() {
   const root = $('#globalNotice');
@@ -554,7 +572,7 @@ async function loadMonitor(manual) {
     const [st, totals, att, fu, set] = await Promise.all([
       admin('admin_staff'),
       rpc('get_leaderboard_today', { p_since: since }),
-      select('attendance_logs', `select=user_id,first_login_at&login_date=eq.${ymdLocal()}`),
+      select('attendance_logs', `select=*&login_date=eq.${ymdLocal()}`),
       selectAll('leads', `select=assigned_to,follow_up_date&follow_up_date=lte.${encodeURIComponent(endOfToday().toISOString())}&status=in.(Uncontacted,In-Progress)&stage_tag=not.in.(%22No%20Follow-up%22,DND,Death)`, 5000),
       select('app_settings', 'select=*&id=eq.1'),
     ]);
@@ -563,6 +581,7 @@ async function loadMonitor(manual) {
     const byUser = Object.fromEntries((Array.isArray(totals) ? totals : []).map((t) => [t.user_id, t]));
     const firstLogin = {};
     att.rows.forEach((a) => { if (!firstLogin[a.user_id] || a.first_login_at < firstLogin[a.user_id]) firstLogin[a.user_id] = a.first_login_at; });
+    sheetMarked = Object.fromEntries(att.rows.filter((a) => a.sheet_marked_at).map((a) => [a.user_id, true]));
     const fuCount = {};
     fu.forEach((l) => { if (l.assigned_to) fuCount[l.assigned_to] = (fuCount[l.assigned_to] || 0) + 1; });
     drawMonitor(byUser, firstLogin, fuCount);
@@ -598,7 +617,7 @@ function drawMonitor(byUser, firstLogin, fuCount) {
     const fus = fuCount[s.id] || 0;
     return { s, t, p, fus, html: `<div class="card person${p.idle ? ' idle' : ''}">
       <div class="person-top"><div class="avatar">${esc(initials(s.name))}</div>
-        <div class="who"><b>${esc(s.name)}</b><span class="muted small">${firstLogin[s.id] ? `In at ${esc(fmtTime(firstLogin[s.id]))} · active ${esc(ago(s.last_active_at))}` : 'No login today'}</span></div>
+        <div class="who"><b>${esc(s.name)}</b><span class="muted small">${firstLogin[s.id] ? `In at ${esc(fmtTime(firstLogin[s.id]))}${sheetMarked[s.id] ? ' <span title="Marked on the JMJ attendance sheet">✓ sheet</span>' : ''} · active ${esc(ago(s.last_active_at))}` : 'No login today'}</span></div>
         <span class="chip ${p.cls}">${esc(p.label)}</span></div>
       <div class="person-nums">
         <div><b>${Number(t.calls || 0)}</b><span>Calls</span></div>
@@ -693,7 +712,7 @@ function drawStaff() {
     <div class="card"><div class="table-wrap"><table>
       <thead><tr><th>Name</th><th>Mobile</th><th class="hide-sm">Status</th><th>PIN</th><th>CRM key</th><th class="hide-sm">Phones</th><th class="hide-sm">Calls/day</th><th></th></tr></thead>
       <tbody>${staff.map((s) => `<tr${s.is_active ? '' : ' style="opacity:.55"'}>
-        <td><b>${esc(s.name)}</b><span class="sub">${roleChip(s.role)}${s.is_active ? '' : ' <span class="chip red nodot">Switched off</span>'}</span></td>
+        <td><b>${esc(s.name)}</b><span class="sub">${roleChip(s.role)}${s.is_active ? '' : ' <span class="chip red nodot">Switched off</span>'}${'attendance_sheet' in s ? (s.attendance_sheet ? ` <span class="muted small" title="Name on the JMJ attendance sheet">· sheet: ${esc(s.attendance_name)}</span>` : ' <span class="muted small">· not on sheet</span>') : ''}</span></td>
         <td class="nowrap">${esc(fmtPhone(s.phone))}${s.email ? `<span class="sub">${esc(s.email)}</span>` : ''}</td>
         <td class="hide-sm nowrap">${esc(s.current_status || 'Offline')}<span class="sub">${esc(ago(s.last_active_at))}</span></td>
         <td class="nowrap">${s.default_pin ? '<span class="chip amber">1234</span>' : '<span class="chip green">Set</span>'}</td>
@@ -737,6 +756,17 @@ function staffModal(s) {
       </div>
       ${isNew ? `<label class="field"><span>PIN (4–6 digits)</span><input type="text" name="pin" inputmode="numeric" maxlength="6" placeholder="Leave empty for 1234"><div class="hint">Share it with them privately. You can change it any time.</div></label>` : ''}
       ${!isNew && s.id !== session.id ? `<label class="check"><input type="checkbox" name="active" ${s.is_active ? 'checked' : ''}><span>Active — can log in. Switching off also signs them out of every phone.</span></label>` : ''}
+      ${campaignsReady && campaigns.length ? `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+        <div style="font-weight:700">Campaigns</div>
+        <p class="hint" style="margin:2px 0 6px">They get the next uncalled lead from these campaigns as they call.</p>
+        <div id="stCamps" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 12px">${campaigns.filter((c) => c.status !== 'Completed' || (s && campaignMembers(c.id).includes(s.id))).map((c) => `<label class="check"><input type="checkbox" value="${esc(c.id)}" ${s && campaignMembers(c.id).includes(s.id) ? 'checked' : ''}><span>${esc(c.name)}${c.status === 'Paused' ? ' <span class="muted small">· paused</span>' : ''}</span></label>`).join('')}</div>
+      </div>` : ''}
+      ${attendanceReady() ? `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+        <div style="font-weight:700">JMJ attendance sheet</div>
+        <label class="check"><input type="checkbox" name="attOn" ${(s ? s.attendance_sheet : true) ? 'checked' : ''}><span>Mark them <b>Check In</b> on the attendance sheet the first time they work each day in the app (8 AM – 9 PM)</span></label>
+        <label class="field" style="margin-top:6px"><span>Name on the sheet</span><input type="text" name="attName" maxlength="60" value="${esc(s && s.attendance_custom ? s.attendance_name : '')}" placeholder="${esc(s ? s.attendance_name : 'Their first name')}">
+          <div class="hint">Leave empty to use their first name. It must match the name used on the check-in form, so each person is counted once for attendance and website leads.</div></label>
+      </div>` : ''}
       <p class="error" id="staffErr" hidden></p></form>`,
     foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="staffSave">${isNew ? 'Add' : 'Save'}</button>`,
   });
@@ -754,7 +784,22 @@ function staffModal(s) {
     };
     if (isNew && f.pin.value.trim()) payload.pin = f.pin.value.trim();
     try {
-      await admin('admin_staff_save', { p_staff: payload });
+      const uid = (await admin('admin_staff_save', { p_staff: payload })) || s?.id;
+      if (uid && $('#stCamps')) {
+        const had = s ? campaigns.filter((c) => campaignMembers(c.id).includes(s.id)).map((c) => c.id) : [];
+        const now = $$('#stCamps input:checked').map((i) => i.value);
+        if (now.length !== had.length || now.some((x) => !had.includes(x))) {
+          await admin('admin_staff_campaigns', { p_user: uid, p_campaigns: now });
+          await loadCampaignInfo();
+        }
+      }
+      if (uid && f.attOn) {
+        const name = f.attName.value.trim();
+        const was = s ? { on: !!s.attendance_sheet, name: s.attendance_custom ? s.attendance_name : '' } : { on: payload.role !== 'admin', name: '' };
+        if (f.attOn.checked !== was.on || name !== was.name) {
+          await admin('admin_set_attendance', { p_user: uid, p_name: name, p_on: f.attOn.checked });
+        }
+      }
       closeModal();
       toast(isNew ? `${payload.name} added` : 'Saved');
       await renderStaff();
@@ -1068,7 +1113,7 @@ function drawLeads() {
       <td><input type="checkbox" data-sel="${esc(l.id)}" ${st.selected.has(l.id) ? 'checked' : ''} aria-label="Select ${esc(l.contact_name)}"></td>
       <td><b>${esc(l.contact_name)}</b><span class="sub">${esc(fmtPhone(l.primary_phone))}${l.alt_phone ? ` · alt ${esc(fmtPhone(l.alt_phone))}` : ''}</span></td>
       <td class="hide-sm">${l.group_id ? `<b>${esc(groupName(l.group_id) || 'Group')}</b><span class="sub">${esc(campName[l.campaign_id] || '')}</span>` : esc(campName[l.campaign_id] || '—')}</td>
-      <td>${l.assigned_to ? `${esc(byId[l.assigned_to]?.name || 'Unknown')}${l.claimed_at && l.status === 'Uncontacted' ? '<span class="sub">taken from the group</span>' : ''}` : (l.group_id && (groups.find((g) => g.id === l.group_id) || {}).mode === 'dynamic' ? '<span class="chip brand nodot">Waiting in group</span>' : '<span class="muted">Unassigned</span>')}</td>
+      <td>${l.assigned_to ? `${esc(byId[l.assigned_to]?.name || 'Unknown')}${l.claimed_at && l.status === 'Uncontacted' ? `<span class="sub">taken from the ${l.group_id ? 'group' : 'campaign'}</span>` : ''}` : (l.group_id && (groups.find((g) => g.id === l.group_id) || {}).mode === 'dynamic' ? '<span class="chip brand nodot">Waiting in group</span>' : (!l.group_id && campaignMembers(l.campaign_id).length ? '<span class="chip brand nodot">Waiting in campaign</span>' : '<span class="muted">Unassigned</span>'))}</td>
       <td class="nowrap">${esc(l.status || '')}<span class="sub">${stageChip(l.stage_tag)}</span></td>
       <td class="hide-sm nowrap">${esc(fmtWhen(l.follow_up_date))}</td></tr>`).join('')}</tbody></table>`
     : `<div class="empty">No leads match. Upload an Excel or CSV file to add leads.</div>`;
@@ -1202,7 +1247,7 @@ function splitAssignees(people, n) {
 }
 
 function uploadModal() {
-  let sheet = null, mapping = [], madeGroup = null;
+  let sheet = null, mapping = [], madeGroup = null, syncGroupRef = null;
   const people = activeTelecallers();
   const root = openModal({
     title: 'Upload leads', wide: true,
@@ -1240,6 +1285,7 @@ function uploadModal() {
         <label class="field"><span>Campaign</span><select id="upCamp"><option value="">No campaign</option>${campaigns.filter((c) => c.status !== 'Completed').map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="__new">+ New campaign…</option></select></label>
         <label class="field" id="upNewWrap" hidden><span>New campaign name</span><input type="text" id="upNewCamp" value="${esc(name.replace(/\.[^.]+$/, ''))}"></label>
       </div>
+      <p class="hint" id="upCampHint" style="margin:-6px 0 8px"></p>
       <label class="field" ${groupsReady === false ? 'hidden' : ''}><span>Lead group</span><select id="upGroup"><option value="">No group — share between the people below</option>${groups.filter((g) => g.is_active).map((g) => `<option value="${esc(g.id)}">${esc(g.name)} · ${g.mode === 'dynamic' ? 'assign as they call' : `given to ${esc(staffById()[g.assigned_to]?.name || '')}`}</option>`).join('')}<option value="__new">+ New group…</option></select>
         <div class="hint" id="upGroupHint"></div></label>
       <div id="upNewGroup" hidden style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px">
@@ -1260,11 +1306,14 @@ function uploadModal() {
       <div class="notice brand small" style="margin-top:10px"><div class="grow">Matching uses the last 10 digits across every campaign. Existing leads tagged <b>DND</b> or <b>Death</b> are never touched; other existing leads are merged and reopened (status back to Uncontacted, new columns added).</div></div>
       <div id="upProgress" hidden><div class="progress"><div></div></div><p class="muted small" id="upProgressText"></p></div>`;
     $$('[data-map]').forEach((s) => { s.onchange = () => { mapping[Number(s.dataset.map)] = s.value; validate(); }; });
-    $('#upCamp').onchange = () => { $('#upNewWrap').hidden = $('#upCamp').value !== '__new'; };
+    $('#upCamp').onchange = () => { $('#upNewWrap').hidden = $('#upCamp').value !== '__new'; if (typeof syncGroupRef === 'function') syncGroupRef(); };
     const syncGroup = () => {
       const v = $('#upGroup').value;
       const g = groups.find((x) => x.id === v);
-      $('#upShare').hidden = !!v;
+      const camp = $('#upCamp').value;
+      const pooled = !v && camp && camp !== '__new' && campaignMembers(camp).length > 0;
+      $('#upShare').hidden = !!v || pooled;
+      $('#upCampHint').textContent = pooled ? `This campaign hands out leads as its ${campaignMembers(camp).length} member${campaignMembers(camp).length === 1 ? '' : 's'} call, so new leads wait unassigned in it.` : '';
       $('#upNewGroup').hidden = v !== '__new';
       $('#upGroupHint').textContent = v === '__new' ? '' : !g ? '' : g.mode === 'dynamic' ? 'The leads wait in this group and go to telecallers one at a time as they call.'
         : `Every lead goes to ${staffById()[g.assigned_to]?.name || 'the group\'s telecaller'}.`;
@@ -1273,6 +1322,7 @@ function uploadModal() {
         : 'Numbers already in the system: move them into this campaign and give them to the person above. Untick to only reopen them where they are.';
     };
     $('#upGroup').onchange = syncGroup;
+    syncGroupRef = syncGroup;
     $$('input[name=upNgMode]').forEach((r) => { r.onchange = () => { $('#upNgToWrap').hidden = $('input[name=upNgMode]:checked').value !== 'fixed'; }; });
     syncGroup();
     validate();
@@ -1325,7 +1375,7 @@ function uploadModal() {
         groupId = madeGroup = made.id;
         await loadGroups();
       }
-      if (!groupId) {
+      if (!groupId && !$('#upShare').hidden) {
         const chosen = $$('#upPeople input:checked').map((i) => people.find((p) => p.id === i.value)).filter(Boolean);
         const who = splitAssignees(chosen, leads.length);
         leads.forEach((l, i) => { if (who[i]) l.assigned_to = who[i]; });
@@ -1375,6 +1425,7 @@ async function renderSetup() {
       select('app_settings', 'select=*&id=eq.1'),
     ]);
     templates = tpl.rows; campaigns = camp.rows; settings = set.rows[0] || {};
+    await loadCampaignInfo();
   } catch (e) { if (session) toast(e.message, true); }
   drawTemplates(); drawCampaigns(); drawSettings();
 }
@@ -1414,12 +1465,25 @@ function templateModal(t) {
   });
 }
 
+function campaignMembersLine(c) {
+  if (!campaignsReady) return '';
+  const info = campaignInfo[c.id] || {};
+  const ids = campaignMembers(c.id);
+  const byId = staffById();
+  if (!ids.length) return `<div class="small muted" style="margin-top:4px">No members · leads stay with whoever they're assigned to</div>`;
+  const names = ids.map((id) => byId[id]?.name).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  return `<div class="small" style="margin-top:4px">🔁 <b>Assign as they call</b> · ${esc(names.join(', '))}
+    <span class="muted">· ${Number(info.waiting || 0).toLocaleString()} waiting${Number(info.held) ? ` · ${Number(info.held)} taken, not called yet` : ''}${Number(info.with_people) ? ` · ${Number(info.with_people)} not called yet but with people` : ''}</span></div>`;
+}
+
 function drawCampaigns() {
   const cls = { Active: 'green', Paused: 'amber', Completed: 'grey' };
   $('#campList').innerHTML = campaigns.length ? campaigns.map((c) => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b>
-      <div class="small muted" style="margin-top:3px"><span class="chip ${cls[c.status] || 'grey'} nodot">${esc(c.status || 'Active')}</span> <span class="chip grey nodot">${esc(c.priority || 'Medium')} priority</span> <span data-ccount="${esc(c.id)}"></span></div></div>
-      <div class="actions"><button class="linkbtn" type="button" data-cedit="${esc(c.id)}">Edit</button></div></div>`).join('')
+      <div class="small muted" style="margin-top:3px"><span class="chip ${cls[c.status] || 'grey'} nodot">${esc(c.status || 'Active')}</span> <span class="chip grey nodot">${esc(c.priority || 'Medium')} priority</span> <span data-ccount="${esc(c.id)}"></span></div>
+      ${campaignMembersLine(c)}</div>
+      <div class="actions"><button class="linkbtn" type="button" data-cedit="${esc(c.id)}">Edit</button>${campaignsReady ? `<button class="linkbtn" type="button" data-cmem="${esc(c.id)}">Members</button>` : ''}</div></div>`).join('')
     : '<div class="empty">No campaigns yet.</div>';
+  $$('[data-cmem]').forEach((b) => { b.onclick = () => campaignModal(campaigns.find((c) => c.id === b.dataset.cmem), { focusMembers: true }); });
   const byId = Object.fromEntries(campaigns.map((c) => [c.id, c]));
   $$('[data-cedit]').forEach((b) => { b.onclick = () => campaignModal(byId[b.dataset.cedit]); });
   campaigns.forEach(async (c) => {
@@ -1430,25 +1494,59 @@ function drawCampaigns() {
   });
 }
 
-function campaignModal(c) {
+function campaignModal(c, { focusMembers = false } = {}) {
+  const had = c ? campaignMembers(c.id) : [];
+  const info = (c && campaignInfo[c.id]) || {};
+  const people = memberChoices();
+  const withPeople = Number(info.with_people || 0);
   const root = openModal({
-    title: c ? 'Edit campaign' : 'New campaign',
+    title: c ? (focusMembers ? `Members of "${c.name}"` : 'Edit campaign') : 'New campaign', wide: !!campaignsReady,
     body: `<form id="campForm">
       <label class="field"><span>Name</span><input type="text" name="name" required value="${esc(c?.name || '')}"></label>
       <div class="form-row">
         <label class="field"><span>Priority</span><select name="priority">${['High', 'Medium', 'Low'].map((p) => `<option ${(c?.priority || 'Medium') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
         <label class="field"><span>Status</span><select name="status">${['Active', 'Paused', 'Completed'].map((p) => `<option ${(c?.status || 'Active') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
       </div>
+      ${campaignsReady ? `<div id="campMembers" style="border-top:1px solid var(--line);margin-top:6px;padding-top:12px">
+        <div style="font-weight:700">Members — assign as they call</div>
+        <p class="hint" style="margin:2px 0 8px">Leads in this campaign that nobody has called yet wait unassigned. Each member gets the next one when they tap <i>Call next</i> or finish a call, one at a time. High-priority campaigns are handed out first. Leads in a lead group follow the group instead. Leave everyone unticked to keep the campaign as it works now.</p>
+        <div id="campPeople" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px">${people.map((p) => `<label class="check"><input type="checkbox" value="${esc(p.id)}" ${had.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}${p.role === 'manager' ? ' <span class="muted small">· manager</span>' : ''}</span></label>`).join('') || '<p class="muted">No active staff.</p>'}</div>
+        ${withPeople ? `<label class="check" id="campPoolWrap" style="margin-top:8px"><input type="checkbox" id="campPool" checked><span>Also put the <b>${withPeople.toLocaleString()}</b> lead${withPeople === 1 ? '' : 's'} in this campaign that nobody has called yet, now sitting with people, into the pool</span></label>` : ''}
+        <p class="hint" id="campMemHint"></p>
+      </div>` : ''}
       <p class="hint">Tip: a campaign named exactly <b>Incoming calls</b> collects the new customers telecallers save from calls in the app.</p>
       <p class="error" id="campErr" hidden></p></form>`,
     foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="campSave">Save</button>`,
   });
   $('[data-cancel]', root).onclick = closeModal;
+  const picked = () => $$('#campPeople input:checked').map((i) => i.value);
+  const syncMem = () => {
+    const hint = $('#campMemHint');
+    if (!hint) return;
+    const now = picked();
+    const pw = $('#campPoolWrap');
+    if (pw) pw.hidden = !now.length;
+    hint.textContent = !now.length && had.length ? 'With no members, leads waiting in this campaign stay unassigned. Reassign them from Leads if needed.' : '';
+  };
+  $$('#campPeople input').forEach((i) => { i.onchange = syncMem; });
+  syncMem();
+  if (focusMembers && $('#campMembers')) setTimeout(() => $('#campMembers').scrollIntoView({ block: 'start' }), 40);
   const save = () => busy($('#campSave'), async () => {
     const f = $('#campForm');
     try {
-      await admin('admin_campaign_save', { p_id: c?.id || null, p_name: f.name.value, p_priority: f.priority.value, p_status: f.status.value });
-      closeModal(); toast('Campaign saved'); renderSetup();
+      const id = await admin('admin_campaign_save', { p_id: c?.id || null, p_name: f.name.value, p_priority: f.priority.value, p_status: f.status.value });
+      let msg = 'Campaign saved';
+      if (campaignsReady) {
+        const now = picked();
+        const pool = !!($('#campPool') && $('#campPool').checked && now.length);
+        const changed = now.length !== had.length || now.some((x) => !had.includes(x));
+        if (changed || pool) {
+          const res = await admin('admin_campaign_members_save', { p_campaign: id || c.id, p_users: now, p_pool: pool });
+          const moved = Number(res && res.moved) || 0;
+          msg = now.length ? `Saved · ${now.length} member${now.length === 1 ? '' : 's'}${moved ? ` · ${moved} lead${moved === 1 ? '' : 's'} put in the pool` : ''}` : 'Saved · no members';
+        }
+      }
+      closeModal(); toast(msg); renderSetup();
     } catch (e) { const er = $('#campErr'); er.textContent = e.message; er.hidden = false; }
   });
   $('#campSave').onclick = save;

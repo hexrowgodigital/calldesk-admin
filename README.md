@@ -10,6 +10,8 @@ The admin page for the JMJ CallDesk telecalling app. It's one file, `index.html`
   - **given to one telecaller**: every open lead in it is theirs, including leads added later; or
   - **assign as they call**: the leads wait in the group, and each telecaller gets the next one when they tap *Call next* or finish a call, one at a time. A lead taken but not dialled within 2 hours goes back to the group; once dialled it stays with that person. You can limit a group to certain people, and High-priority groups are handed out first.
 - **Templates & campaigns:** WhatsApp templates, campaigns, the idle-alert time, the talk-time goal and working hours.
+- **Campaign members** (Templates & campaigns → Members, or each person's Campaigns on the Staff page): a campaign with members hands out its leads **as members call**. Its leads that nobody has called yet wait unassigned. Each member gets the next one when they tap *Call next* or finish a call, High-priority campaigns first. When you add members you can also pull the campaign's uncalled leads back from people into the pool. New uploads into such a campaign wait for its members.
+- **JMJ attendance sheet** (Staff page → Edit): the first time someone works in the app each day (8 AM – 9 PM), they're marked *Check In* on the attendance sheet under their first name, unless the sheet already has a row for them that day. You can change the name used or switch it off per person; admins are off by default. The live monitor shows "✓ sheet" once they're marked.
 
 **How it's secured**
 - The page holds only Supabase's publishable key, which is designed to be public.
@@ -17,7 +19,7 @@ The admin page for the JMJ CallDesk telecalling app. It's one file, `index.html`
 - PIN login (`admin_login`) checks the PIN inside the database. Only admins and managers get in, and 10 wrong PINs lock that number for 15 minutes.
 - Every change goes through `admin_*` database functions that check the login session. Sessions end after 12 hours without use.
 - Managers can manage telecallers. Only admins can add or change admins and managers.
-- The database functions are in `supabase-telecaller-setup.sql`, sections 8, 9 and 10 (lead groups), in the telecaller app's folder. Until section 10 is run, the page works as before without groups.
+- The database functions are in `supabase-telecaller-setup.sql`, sections 8 to 12 (10 lead groups, 11 campaign members, 12 attendance sheet), in the telecaller app's folder. Until section 10 is run, the page works as before without groups.
 
 **Changing the page**
 Edit `index.html` on GitHub and commit. GitHub Pages republishes it in about a minute.
