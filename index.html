@@ -141,6 +141,25 @@
   .bulkbar select { width: auto; min-width: 170px; }
   .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .group-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .group-card.paused { opacity: .6; }
+  .group-card.on { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+  .group-top { display: flex; align-items: flex-start; gap: 8px; }
+  .group-top .grow { flex: 1; min-width: 0; }
+  .group-top > .grow > b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .group-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .group-nums div { background: var(--bg); border-radius: 10px; padding: 6px 2px; }
+  .group-nums b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .group-nums span { font-size: 11px; color: var(--muted); }
+  .group-foot { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+  .modechoice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 520px) { .modechoice { grid-template-columns: 1fr; } }
+  .modechoice label { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; display: block; }
+  .modechoice label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+  .modechoice input { accent-color: var(--brand); margin: 0 6px 0 0; }
+  .modechoice b { font-size: 13.5px; }
+  .modechoice span.hint { display: block; margin-top: 4px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
   .list-item { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid #f0f1f4; }
@@ -800,16 +819,25 @@ function crmKeyModal(s) {
 // ============================================================================
 // LEADS
 // ============================================================================
-const leadState = { campaign: '', status: '', owner: '', stage: '', q: '', page: 0, size: 50, selected: new Set(), rows: [], total: 0 };
+const leadState = { campaign: '', group: '', status: '', owner: '', stage: '', q: '', page: 0, size: 50, selected: new Set(), rows: [], total: 0 };
+let groups = [];          // from admin_groups(), with counts
+let groupsError = '';
+let groupsReady = null;   // null = not checked yet; false = database not updated (section 10), so no group columns
+let groupsLoading = null;
+const PRIORITY = { 2: 'High', 1: 'Normal', 0: 'Low' };
+const groupName = (id) => (groups.find((g) => g.id === id) || {}).name;
 
 function renderLeads() {
   const root = $('#tab-leads');
   const owners = staff.filter((s) => s.is_active);
   root.innerHTML = `<div class="section-head"><h2>Leads</h2><span class="muted small" id="leadCount"></span><div class="spacer"></div>
+      <button class="btn ghost" type="button" id="newGroupBtn">+ New group</button>
       <button class="btn" type="button" id="uploadBtn">⬆ Upload Excel / CSV</button></div>
     <div id="importBanner"></div>
+    <div id="groupsBody"></div>
     <div class="filters">
       <input type="search" id="fQ" placeholder="Search name or number" value="${esc(leadState.q)}">
+      <select id="fGroup"></select>
       <select id="fCampaign"><option value="">All campaigns</option><option value="none">No campaign</option>${campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
       <select id="fOwner"><option value="">Everyone</option><option value="none">Unassigned</option>${owners.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
       <select id="fStatus"><option value="">All statuses</option>${STATUSES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
@@ -819,17 +847,186 @@ function renderLeads() {
     <div class="card"><div class="table-wrap" id="leadTable"><div class="empty"><span class="spin"></span></div></div><div class="pager" id="leadPager"></div></div>`;
   $('#fCampaign').value = leadState.campaign; $('#fOwner').value = leadState.owner; $('#fStatus').value = leadState.status; $('#fStage').value = leadState.stage;
   const refilter = () => {
-    leadState.campaign = $('#fCampaign').value; leadState.owner = $('#fOwner').value; leadState.status = $('#fStatus').value;
-    leadState.stage = $('#fStage').value; leadState.q = $('#fQ').value.trim(); leadState.page = 0; leadState.selected.clear(); loadLeads();
+    leadState.campaign = $('#fCampaign').value; leadState.group = $('#fGroup').value; leadState.owner = $('#fOwner').value;
+    leadState.status = $('#fStatus').value; leadState.stage = $('#fStage').value; leadState.q = $('#fQ').value.trim();
+    leadState.page = 0; leadState.selected.clear(); drawGroups(); loadLeads();
   };
-  ['#fCampaign', '#fOwner', '#fStatus', '#fStage'].forEach((id) => { $(id).onchange = refilter; });
+  ['#fGroup', '#fCampaign', '#fOwner', '#fStatus', '#fStage'].forEach((id) => { $(id).onchange = refilter; });
   let t; $('#fQ').oninput = () => { clearTimeout(t); t = setTimeout(refilter, 350); };
   $('#uploadBtn').onclick = () => uploadModal();
+  $('#newGroupBtn').onclick = () => groupModal(null);
+  drawGroupFilter();
+  loadGroups();
   loadLeads();
 }
 
+// ---------------------------------------------------------------- lead groups
+function loadGroups() {
+  groupsLoading = (async () => {
+    try {
+      const res = await admin('admin_groups');
+      groups = Array.isArray(res) ? res : [];
+      groupsError = ''; groupsReady = true;
+    } catch (e) {
+      if (!session) return;
+      groups = [];
+      const missing = e.code === 'PGRST202' || /admin_groups|schema cache|does not exist/i.test(e.message);
+      if (missing) groupsReady = false;
+      groupsError = missing ? 'Lead groups need the latest database update (supabase-telecaller-setup.sql, section 10). Everything else works as before.' : e.message;
+    }
+    drawGroupFilter();
+    drawGroups();
+  })();
+  return groupsLoading;
+}
+
+function drawGroupFilter() {
+  const sel = $('#fGroup');
+  if (!sel) return;
+  sel.innerHTML = `<option value="">All groups</option><option value="none">No group</option>${groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}`;
+  sel.value = groups.some((g) => g.id === leadState.group) || leadState.group === 'none' ? leadState.group : '';
+  leadState.group = sel.value;
+}
+
+function groupWho(g) {
+  if (g.mode === 'fixed') return `👤 Given to <b>${esc(staffById()[g.assigned_to]?.name || 'nobody')}</b>`;
+  const n = (g.members || []).length;
+  const who = n ? `${n} ${n === 1 ? 'person' : 'people'}` : 'everyone';
+  return `🔁 Assign as they call · ${esc(who)}`;
+}
+
+function drawGroups() {
+  const root = $('#groupsBody');
+  if (!root) return;
+  $('#newGroupBtn').hidden = groupsReady === false;
+  $('#fGroup').hidden = groupsReady === false;
+  if (groupsError) { root.innerHTML = `<div class="notice amber"><div class="grow">${esc(groupsError)}</div></div>`; return; }
+  if (!groups.length) {
+    root.innerHTML = `<div class="notice brand"><div class="grow"><b>Lead groups:</b> put leads in named groups (from an upload, or tick leads below) and give each group to one telecaller, or let a group hand its leads out <b>as people call</b>. <button class="linkbtn" type="button" id="firstGroup">Create a group</button></div></div>`;
+    $('#firstGroup').onclick = () => groupModal(null);
+    return;
+  }
+  root.innerHTML = `<div class="groups">${groups.map((g) => {
+    const dyn = g.mode === 'dynamic';
+    const first = dyn ? ['Waiting', g.waiting] : ['To call', g.untouched];
+    return `<div class="card group-card${g.is_active ? '' : ' paused'}${leadState.group === g.id ? ' on' : ''}">
+      <div class="group-top"><div class="grow"><b title="${esc(g.name)}">${esc(g.name)}</b>
+        <span class="muted small">${groupWho(g)}</span></div>
+        ${g.is_active ? (dyn ? `<span class="chip ${g.priority >= 2 ? 'amber' : g.priority <= 0 ? 'grey' : 'brand'} nodot">${esc(PRIORITY[g.priority] || 'Normal')}</span>` : '') : '<span class="chip grey nodot">Paused</span>'}</div>
+      <div class="group-nums">
+        <div><b>${Number(g.total || 0)}</b><span>Leads</span></div>
+        <div><b>${Number(first[1] || 0)}</b><span>${first[0]}</span></div>
+        <div><b>${Number(g.working || 0)}</b><span>Working</span></div>
+        <div><b>${Number(g.converted || 0)}</b><span>Converted</span></div>
+      </div>
+      ${dyn && Number(g.held) ? `<span class="muted small">${Number(g.held)} taken, not called yet (back in the pool after 2 hours)</span>` : ''}
+      <div class="group-foot">
+        <button class="linkbtn" type="button" data-gshow="${esc(g.id)}">${leadState.group === g.id ? 'Show all leads' : 'Show leads'}</button>
+        <button class="linkbtn" type="button" data-gedit="${esc(g.id)}">Edit</button>
+        ${dyn ? `<button class="linkbtn" type="button" data-gpool="${esc(g.id)}">Return untouched to pool</button>` : ''}
+        <span class="spacer"></span>
+        <button class="linkbtn red" type="button" data-gdel="${esc(g.id)}">Delete</button>
+      </div></div>`;
+  }).join('')}</div>`;
+  const byId = Object.fromEntries(groups.map((g) => [g.id, g]));
+  $$('[data-gshow]').forEach((b) => { b.onclick = () => {
+    leadState.group = leadState.group === b.dataset.gshow ? '' : b.dataset.gshow;
+    leadState.page = 0; leadState.selected.clear(); drawGroupFilter(); drawGroups(); loadLeads();
+  }; });
+  $$('[data-gedit]').forEach((b) => { b.onclick = () => groupModal(byId[b.dataset.gedit]); });
+  $$('[data-gpool]').forEach((b) => { b.onclick = async () => {
+    const g = byId[b.dataset.gpool];
+    if (!(await confirmModal('Return untouched leads', `Take back the leads in "${g.name}" that nobody has called yet, so the next caller gets them?`, 'Return them'))) return;
+    try { const n = await admin('admin_group_apply', { p_id: g.id }); toast(`${n} lead${n === 1 ? '' : 's'} back in the pool`); loadGroups(); loadLeads(); }
+    catch (e) { toast(e.message, true); }
+  }; });
+  $$('[data-gdel]').forEach((b) => { b.onclick = async () => {
+    const g = byId[b.dataset.gdel];
+    if (!(await confirmModal('Delete group', `Delete "${g.name}"? Its leads stay, with whoever has them now; leads still waiting in the group become unassigned.`, 'Delete', true))) return;
+    try { await admin('admin_group_delete', { p_id: g.id }); toast('Group deleted'); if (leadState.group === g.id) leadState.group = ''; loadGroups(); loadLeads(); }
+    catch (e) { toast(e.message, true); }
+  }; });
+}
+
+// New or edited group. Returns the saved group id (or null if cancelled).
+function groupModal(g, { onSaved } = {}) {
+  const people = activeTelecallers();
+  const mode = g ? g.mode : 'dynamic';
+  const members = new Set((g && g.members) || []);
+  const everyone = !g || !(g.members || []).length;
+  const root = openModal({
+    title: g ? `Edit group "${g.name}"` : 'New lead group', wide: true,
+    body: `<form id="grpForm">
+      <label class="field"><span>Group name</span><input type="text" name="name" required value="${esc(g?.name || '')}" placeholder="e.g. Vehicle renewals – December"></label>
+      <div class="modechoice">
+        <label><input type="radio" name="mode" value="dynamic" ${mode === 'dynamic' ? 'checked' : ''}><b>Assign as they call</b>
+          <span class="hint">Leads wait in the group. Each telecaller gets the next one when they tap Call next or finish a call, one at a time.</span></label>
+        <label><input type="radio" name="mode" value="fixed" ${mode === 'fixed' ? 'checked' : ''}><b>Give to one telecaller</b>
+          <span class="hint">Every open lead in the group is theirs, including leads added later.</span></label>
+      </div>
+      <div id="grpFixed">
+        <label class="field"><span>Telecaller</span><select name="to"><option value="">Pick a telecaller…</option>${people.map((p) => `<option value="${esc(p.id)}" ${g?.assigned_to === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      </div>
+      <div id="grpDyn">
+        <div style="font-weight:700;margin:2px 0 6px">Who gets leads from this group</div>
+        <label class="check"><input type="radio" name="who" value="all" ${everyone ? 'checked' : ''}><span>Every telecaller (including people added later)</span></label>
+        <label class="check"><input type="radio" name="who" value="some" ${everyone ? '' : 'checked'}><span>Only the people I tick</span></label>
+        <div id="grpPeople" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;margin:4px 0 10px 24px">${people.map((p) => `<label class="check"><input type="checkbox" value="${esc(p.id)}" ${members.has(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('') || '<p class="muted">No active telecallers.</p>'}</div>
+        <label class="field" style="max-width:260px"><span>Priority</span><select name="priority">${[2, 1, 0].map((v) => `<option value="${v}" ${Number(g?.priority ?? 1) === v ? 'selected' : ''}>${PRIORITY[v]}${v === 2 ? ' — handed out first' : ''}</option>`).join('')}</select></label>
+      </div>
+      ${g ? `<label class="check"><input type="checkbox" name="paused" ${g.is_active ? '' : 'checked'}><span>Paused — hand out nothing from this group for now</span></label>` : ''}
+      <p class="hint" id="grpHint"></p>
+      <p class="error" id="grpErr" hidden></p></form>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="grpSave">${g ? 'Save' : 'Create group'}</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  const f = $('#grpForm');
+  const sync = () => {
+    const m = f.mode.value;
+    $('#grpFixed').hidden = m !== 'fixed';
+    $('#grpDyn').hidden = m !== 'dynamic';
+    $('#grpPeople').style.opacity = f.who.value === 'some' ? '1' : '.45';
+    $$('#grpPeople input').forEach((i) => { i.disabled = f.who.value !== 'some'; });
+    $('#grpHint').textContent = !g ? 'After creating it, add leads from an upload or by ticking leads below.'
+      : m === 'fixed' ? 'Saving gives this group\'s open leads to the telecaller you pick.'
+      : 'Saving puts leads in this group that nobody has called yet back in the pool. Leads someone has worked on stay with them.';
+  };
+  $$('input[name=mode], input[name=who]', f).forEach((i) => { i.onchange = sync; });
+  sync();
+  const save = () => busy($('#grpSave'), async () => {
+    const err = $('#grpErr');
+    const picked = $$('#grpPeople input:checked').map((i) => i.value);
+    const stop = (m) => { err.textContent = m; err.hidden = false; };
+    if (!f.name.value.trim()) return stop('Enter a group name.');
+    if (f.mode.value === 'fixed' && !f.to.value) return stop('Pick the telecaller this group goes to.');
+    if (f.mode.value === 'dynamic' && f.who.value === 'some' && !picked.length) return stop('Tick at least one person, or choose every telecaller.');
+    const payload = {
+      id: g?.id || null,
+      name: f.name.value.trim(),
+      mode: f.mode.value,
+      assigned_to: f.mode.value === 'fixed' ? f.to.value : null,
+      members: f.mode.value === 'dynamic' && f.who.value === 'some' ? picked : [],
+      priority: Number(f.priority.value),
+      is_active: f.paused ? !f.paused.checked : true,
+    };
+    try {
+      const res = await admin('admin_group_save', { p_group: payload });
+      closeModal();
+      const moved = Number(res && res.moved) || 0;
+      toast(g ? `Group saved${moved ? ` · ${moved} lead${moved === 1 ? '' : 's'} moved` : ''}` : `Group "${payload.name}" created`);
+      await loadGroups();
+      loadLeads();
+      if (onSaved) onSaved(res && res.id);
+    } catch (e) { err.textContent = e.message; err.hidden = false; }
+  });
+  $('#grpSave').onclick = save;
+  f.onsubmit = (e) => { e.preventDefault(); save(); };
+}
+
 function leadQuery() {
-  const p = ['select=id,contact_name,primary_phone,alt_phone,campaign_id,assigned_to,status,stage_tag,follow_up_date,updated_at,custom_fields'];
+  const cols = 'id,contact_name,primary_phone,alt_phone,campaign_id,assigned_to,status,stage_tag,follow_up_date,updated_at,custom_fields';
+  const p = [`select=${cols}${groupsReady === false ? '' : ',group_id,claimed_at'}`];
+  if (groupsReady === false) { /* no group columns yet */ } else if (leadState.group === 'none') p.push('group_id=is.null'); else if (leadState.group) p.push(`group_id=eq.${leadState.group}`);
   if (leadState.campaign === 'none') p.push('campaign_id=is.null'); else if (leadState.campaign) p.push(`campaign_id=eq.${leadState.campaign}`);
   if (leadState.owner === 'none') p.push('assigned_to=is.null'); else if (leadState.owner) p.push(`assigned_to=eq.${leadState.owner}`);
   if (leadState.status) p.push(`status=eq.${encodeURIComponent(leadState.status)}`);
@@ -847,6 +1044,7 @@ function leadQuery() {
 
 async function loadLeads() {
   try {
+    if (groupsReady === null && groupsLoading) await groupsLoading;
     const { rows, total } = await select('leads', `${leadQuery()}&limit=${leadState.size}&offset=${leadState.page * leadState.size}`, { count: true });
     leadState.rows = rows; leadState.total = total ?? rows.length;
     drawLeads();
@@ -865,12 +1063,12 @@ function drawLeads() {
   };
   $('#leadTable').innerHTML = st.rows.length ? `<table><thead><tr>
       <th style="width:34px"><input type="checkbox" id="selAll" aria-label="Select all on this page"></th>
-      <th>Lead</th><th class="hide-sm">Campaign</th><th>Assigned to</th><th>Status</th><th class="hide-sm">Follow-up</th></tr></thead>
+      <th>Lead</th><th class="hide-sm">Group / campaign</th><th>Assigned to</th><th>Status</th><th class="hide-sm">Follow-up</th></tr></thead>
     <tbody>${st.rows.map((l) => `<tr>
       <td><input type="checkbox" data-sel="${esc(l.id)}" ${st.selected.has(l.id) ? 'checked' : ''} aria-label="Select ${esc(l.contact_name)}"></td>
       <td><b>${esc(l.contact_name)}</b><span class="sub">${esc(fmtPhone(l.primary_phone))}${l.alt_phone ? ` · alt ${esc(fmtPhone(l.alt_phone))}` : ''}</span></td>
-      <td class="hide-sm">${esc(campName[l.campaign_id] || '—')}</td>
-      <td>${l.assigned_to ? esc(byId[l.assigned_to]?.name || 'Unknown') : '<span class="muted">Unassigned</span>'}</td>
+      <td class="hide-sm">${l.group_id ? `<b>${esc(groupName(l.group_id) || 'Group')}</b><span class="sub">${esc(campName[l.campaign_id] || '')}</span>` : esc(campName[l.campaign_id] || '—')}</td>
+      <td>${l.assigned_to ? `${esc(byId[l.assigned_to]?.name || 'Unknown')}${l.claimed_at && l.status === 'Uncontacted' ? '<span class="sub">taken from the group</span>' : ''}` : (l.group_id && (groups.find((g) => g.id === l.group_id) || {}).mode === 'dynamic' ? '<span class="chip brand nodot">Waiting in group</span>' : '<span class="muted">Unassigned</span>')}</td>
       <td class="nowrap">${esc(l.status || '')}<span class="sub">${stageChip(l.stage_tag)}</span></td>
       <td class="hide-sm nowrap">${esc(fmtWhen(l.follow_up_date))}</td></tr>`).join('')}</tbody></table>`
     : `<div class="empty">No leads match. Upload an Excel or CSV file to add leads.</div>`;
@@ -897,20 +1095,31 @@ function drawBulk() {
     <select id="bOwner"><option value="">Reassign to…</option><option value="none">Nobody (unassign)</option>${activeTelecallers().map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
     <select id="bStage"><option value="">Set stage…</option>${STAGES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
     <select id="bStatus"><option value="">Set status…</option>${STATUSES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
+    <select id="bGroup" ${groupsReady === false ? 'hidden' : ''}><option value="">Put in group…</option>${groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}<option value="__new">+ New group…</option><option value="none">Take out of group</option></select>
     <button class="btn sm" type="button" id="bApply">Apply</button>
     <button class="linkbtn" type="button" id="bClear">Clear</button></div>`;
   $('#bClear').onclick = () => { leadState.selected.clear(); drawLeads(); };
   $('#bApply').onclick = () => busy($('#bApply'), async () => {
     const patch = {};
-    const o = $('#bOwner').value, sg = $('#bStage').value, ss = $('#bStatus').value;
+    const o = $('#bOwner').value, sg = $('#bStage').value, ss = $('#bStatus').value, gr = $('#bGroup').value;
     if (o) patch.assigned_to = o === 'none' ? null : o;
     if (sg) patch.stage_tag = sg;
     if (ss) patch.status = ss;
-    if (!Object.keys(patch).length) { toast('Pick what to change first', true); return; }
+    if (!Object.keys(patch).length && !gr) { toast('Pick what to change first', true); return; }
+    const ids = Array.from(leadState.selected);
+    const putInGroup = async (gid) => {
+      const n3 = await admin('admin_group_add_leads', { p_group: gid, p_leads: ids });
+      toast(gid ? `${n3} lead${n3 === 1 ? '' : 's'} put in "${groupName(gid) || 'the group'}"` : `${n3} lead${n3 === 1 ? '' : 's'} taken out of their group`);
+      leadState.selected.clear(); await loadGroups(); loadLeads();
+    };
     try {
-      const n2 = await admin('admin_update_leads', { p_leads: Array.from(leadState.selected), p_patch: patch });
-      toast(`${n2} lead${n2 === 1 ? '' : 's'} updated`);
-      leadState.selected.clear(); loadLeads();
+      if (Object.keys(patch).length) {
+        const n2 = await admin('admin_update_leads', { p_leads: ids, p_patch: patch });
+        toast(`${n2} lead${n2 === 1 ? '' : 's'} updated`);
+      }
+      if (gr === '__new') { groupModal(null, { onSaved: (gid) => gid && putInGroup(gid).catch((e) => toast(e.message, true)) }); return; }
+      if (gr) { await putInGroup(gr === 'none' ? null : gr); return; }
+      leadState.selected.clear(); loadLeads(); loadGroups();
     } catch (e) { toast(e.message, true); }
   });
 }
@@ -993,7 +1202,7 @@ function splitAssignees(people, n) {
 }
 
 function uploadModal() {
-  let sheet = null, mapping = [];
+  let sheet = null, mapping = [], madeGroup = null;
   const people = activeTelecallers();
   const root = openModal({
     title: 'Upload leads', wide: true,
@@ -1031,14 +1240,41 @@ function uploadModal() {
         <label class="field"><span>Campaign</span><select id="upCamp"><option value="">No campaign</option>${campaigns.filter((c) => c.status !== 'Completed').map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="__new">+ New campaign…</option></select></label>
         <label class="field" id="upNewWrap" hidden><span>New campaign name</span><input type="text" id="upNewCamp" value="${esc(name.replace(/\.[^.]+$/, ''))}"></label>
       </div>
-      <div style="font-weight:700;margin:6px 0 4px">Share the new leads between</div>
-      <p class="hint" style="margin:0 0 6px">In proportion to each person's calls per day, spread through the file. Untick everyone to leave them unassigned.</p>
-      <div id="upPeople" style="columns:2 220px">${people.map((p) => `<label class="check" style="break-inside:avoid"><input type="checkbox" value="${esc(p.id)}" checked><span>${esc(p.name)} <span class="muted small">· ${Number(p.daily_call_capacity || 0)}/day</span></span></label>`).join('') || '<p class="muted">No active telecallers.</p>'}</div>
-      <label class="check" style="margin-top:10px"><input type="checkbox" id="upMove" checked><span>Numbers already in the system: move them into this campaign and give them to the person above. Untick to only reopen them where they are.</span></label>
+      <label class="field" ${groupsReady === false ? 'hidden' : ''}><span>Lead group</span><select id="upGroup"><option value="">No group — share between the people below</option>${groups.filter((g) => g.is_active).map((g) => `<option value="${esc(g.id)}">${esc(g.name)} · ${g.mode === 'dynamic' ? 'assign as they call' : `given to ${esc(staffById()[g.assigned_to]?.name || '')}`}</option>`).join('')}<option value="__new">+ New group…</option></select>
+        <div class="hint" id="upGroupHint"></div></label>
+      <div id="upNewGroup" hidden style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px">
+        <label class="field"><span>New group name</span><input type="text" id="upNgName" value="${esc(name.replace(/\.[^.]+$/, ''))}"></label>
+        <div class="modechoice" style="margin-bottom:8px">
+          <label><input type="radio" name="upNgMode" value="dynamic" checked><b>Assign as they call</b><span class="hint">Every telecaller takes the next lead when they call.</span></label>
+          <label><input type="radio" name="upNgMode" value="fixed"><b>Give to one telecaller</b><span class="hint">All of these leads go to one person.</span></label>
+        </div>
+        <label class="field" id="upNgToWrap" hidden><span>Telecaller</span><select id="upNgTo"><option value="">Pick a telecaller…</option>${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+        <p class="hint" style="margin:0">Edit it later from the group card to limit it to certain people or change its priority.</p>
+      </div>
+      <div id="upShare">
+        <div style="font-weight:700;margin:6px 0 4px">Share the new leads between</div>
+        <p class="hint" style="margin:0 0 6px">In proportion to each person's calls per day, spread through the file. Untick everyone to leave them unassigned.</p>
+        <div id="upPeople" style="columns:2 220px">${people.map((p) => `<label class="check" style="break-inside:avoid"><input type="checkbox" value="${esc(p.id)}" checked><span>${esc(p.name)} <span class="muted small">· ${Number(p.daily_call_capacity || 0)}/day</span></span></label>`).join('') || '<p class="muted">No active telecallers.</p>'}</div>
+      </div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="upMove" checked><span id="upMoveText">Numbers already in the system: move them into this campaign and give them to the person above. Untick to only reopen them where they are.</span></label>
       <div class="notice brand small" style="margin-top:10px"><div class="grow">Matching uses the last 10 digits across every campaign. Existing leads tagged <b>DND</b> or <b>Death</b> are never touched; other existing leads are merged and reopened (status back to Uncontacted, new columns added).</div></div>
       <div id="upProgress" hidden><div class="progress"><div></div></div><p class="muted small" id="upProgressText"></p></div>`;
     $$('[data-map]').forEach((s) => { s.onchange = () => { mapping[Number(s.dataset.map)] = s.value; validate(); }; });
     $('#upCamp').onchange = () => { $('#upNewWrap').hidden = $('#upCamp').value !== '__new'; };
+    const syncGroup = () => {
+      const v = $('#upGroup').value;
+      const g = groups.find((x) => x.id === v);
+      $('#upShare').hidden = !!v;
+      $('#upNewGroup').hidden = v !== '__new';
+      $('#upGroupHint').textContent = v === '__new' ? '' : !g ? '' : g.mode === 'dynamic' ? 'The leads wait in this group and go to telecallers one at a time as they call.'
+        : `Every lead goes to ${staffById()[g.assigned_to]?.name || 'the group\'s telecaller'}.`;
+      $('#upMoveText').textContent = v
+        ? 'Numbers already in the system: move them into this campaign and this group. Untick to only reopen them where they are.'
+        : 'Numbers already in the system: move them into this campaign and give them to the person above. Untick to only reopen them where they are.';
+    };
+    $('#upGroup').onchange = syncGroup;
+    $$('input[name=upNgMode]').forEach((r) => { r.onchange = () => { $('#upNgToWrap').hidden = $('input[name=upNgMode]:checked').value !== 'fixed'; }; });
+    syncGroup();
     validate();
   }
 
@@ -1078,16 +1314,30 @@ function uploadModal() {
         campaignId = await admin('admin_campaign_save', { p_id: null, p_name: nm, p_priority: 'Medium', p_status: 'Active' });
         campaigns = (await select('campaigns', 'select=*&order=created_at.desc')).rows;
       }
-      // assignment
-      const chosen = $$('#upPeople input:checked').map((i) => people.find((p) => p.id === i.value)).filter(Boolean);
-      const who = splitAssignees(chosen, leads.length);
-      leads.forEach((l, i) => { if (who[i]) l.assigned_to = who[i]; });
+      // group (it decides who gets the leads), or a split between the ticked people
+      let groupId = $('#upGroup').value || null;
+      if (groupId === '__new' && madeGroup) groupId = madeGroup;   // retry after a failed send: don't make it twice
+      if (groupId === '__new') {
+        const ng = { name: $('#upNgName').value.trim(), mode: $('input[name=upNgMode]:checked').value, assigned_to: $('#upNgTo').value || null };
+        if (!ng.name) { err('Enter a name for the new group.'); return; }
+        if (ng.mode === 'fixed' && !ng.assigned_to) { err('Pick the telecaller for the new group.'); return; }
+        const made = await admin('admin_group_save', { p_group: ng });
+        groupId = madeGroup = made.id;
+        await loadGroups();
+      }
+      if (!groupId) {
+        const chosen = $$('#upPeople input:checked').map((i) => people.find((p) => p.id === i.value)).filter(Boolean);
+        const who = splitAssignees(chosen, leads.length);
+        leads.forEach((l, i) => { if (who[i]) l.assigned_to = who[i]; });
+      }
       // send in batches of 500
       $('#upProgress').hidden = false;
       const bar = $('#upProgress .progress div');
       const sum = { created: 0, merged: 0, skipped: 0, invalid: 0 };
       for (let i = 0; i < leads.length; i += 500) {
-        const res = await admin('admin_import_leads', { p_campaign: campaignId, p_rows: leads.slice(i, i + 500), p_move: $('#upMove').checked });
+        const args = { p_campaign: campaignId, p_rows: leads.slice(i, i + 500), p_move: $('#upMove').checked };
+        if (groupId) args.p_group = groupId;    // older databases have the 4-argument version only
+        const res = await admin('admin_import_leads', args);
         Object.keys(sum).forEach((k) => { sum[k] += Number(res[k] || 0); });
         const done = Math.min(leads.length, i + 500);
         bar.style.width = `${Math.round((done / leads.length) * 100)}%`;
@@ -1095,7 +1345,7 @@ function uploadModal() {
       }
       sum.invalid += invalid;
       closeModal();
-      leadState.campaign = campaignId || ''; leadState.page = 0; leadState.selected.clear();
+      leadState.campaign = groupId ? '' : (campaignId || ''); leadState.group = groupId || ''; leadState.page = 0; leadState.selected.clear();
       renderLeads();
       $('#importBanner').innerHTML = `<div class="notice green"><div class="grow"><b>${sum.created.toLocaleString()} Created, ${sum.merged.toLocaleString()} Merged &amp; Reopened, ${sum.skipped.toLocaleString()} Skipped (DND/Death)</b>${sum.invalid ? ` · ${sum.invalid} without a 10-digit number` : ''}${repeated ? ` · ${repeated} repeated in the file` : ''}</div><button class="x" type="button" aria-label="Dismiss" id="impX">×</button></div>`;
       $('#impX').onclick = () => { $('#importBanner').innerHTML = ''; };

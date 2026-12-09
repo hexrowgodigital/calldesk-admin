@@ -6,6 +6,9 @@ The admin page for the JMJ CallDesk telecalling app. It's one file, `index.html`
 - **Live monitor:** who's online, on a call, idle or not logged in, plus today's calls, connected calls and talk time for each person. It refreshes every 30 seconds. "Transfer follow-ups" shares an absent telecaller's follow-ups out to the people who are working.
 - **Staff & PINs:** add staff, edit them or switch them off; set PINs; save each person's CRM Access_Key; sign someone out of the app on every phone.
 - **Leads:** upload Excel or CSV files. Numbers are matched on the last 10 digits across all campaigns: DND and Death leads are skipped, existing leads are merged and reopened, and new leads are shared out by each person's calls per day. You can search, filter, reassign and retag leads.
+- **Lead groups** (in Leads): named groups of leads, filled from an upload or by ticking leads. Each group is either
+  - **given to one telecaller**: every open lead in it is theirs, including leads added later; or
+  - **assign as they call**: the leads wait in the group, and each telecaller gets the next one when they tap *Call next* or finish a call, one at a time. A lead taken but not dialled within 2 hours goes back to the group; once dialled it stays with that person. You can limit a group to certain people, and High-priority groups are handed out first.
 - **Templates & campaigns:** WhatsApp templates, campaigns, the idle-alert time, the talk-time goal and working hours.
 
 **How it's secured**
@@ -14,7 +17,7 @@ The admin page for the JMJ CallDesk telecalling app. It's one file, `index.html`
 - PIN login (`admin_login`) checks the PIN inside the database. Only admins and managers get in, and 10 wrong PINs lock that number for 15 minutes.
 - Every change goes through `admin_*` database functions that check the login session. Sessions end after 12 hours without use.
 - Managers can manage telecallers. Only admins can add or change admins and managers.
-- The database functions are in `supabase-telecaller-setup.sql`, sections 8 and 9, in the telecaller app's folder.
+- The database functions are in `supabase-telecaller-setup.sql`, sections 8, 9 and 10 (lead groups), in the telecaller app's folder. Until section 10 is run, the page works as before without groups.
 
 **Changing the page**
 Edit `index.html` on GitHub and commit. GitHub Pages republishes it in about a minute.
