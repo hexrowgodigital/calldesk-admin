@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CallDesk Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand: #4f46e5; --brand-soft: #eef2ff; --brand-ink: #3730a3;
+    --green: #16a34a; --green-soft: #dcfce7;
+    --amber: #b45309; --amber-soft: #fef3c7;
+    --red: #dc2626; --red-soft: #fee2e2;
+    --violet: #7c3aed; --violet-soft: #ede9fe;
+    --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --bg: #f4f5fa; --card: #ffffff;
+    --radius: 14px; --shadow: 0 1px 2px rgba(17,24,39,.06), 0 4px 16px rgba(17,24,39,.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  a { color: var(--brand); }
+
+  /* ---------- login ---------- */
+  .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+  .login-card { width: 100%; max-width: 380px; background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 28px 24px; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .logo-mark { width: 40px; height: 40px; border-radius: 12px; background: var(--brand); display: grid; place-items: center; color: #fff; }
+  .logo h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: -.01em; }
+  .logo p { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+  /* ---------- forms ---------- */
+  label.field { display: block; margin-bottom: 12px; }
+  label.field > span { display: block; font-size: 12.5px; font-weight: 600; color: #374151; margin-bottom: 5px; }
+  input[type=text], input[type=tel], input[type=email], input[type=password], input[type=number], input[type=time], input[type=search], select, textarea {
+    width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 11px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { resize: vertical; min-height: 110px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .error { color: var(--red); font-size: 13px; margin: 8px 0 0; }
+  .check { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; cursor: pointer; }
+  .check input { margin-top: 3px; accent-color: var(--brand); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; background: var(--brand); color: #fff; white-space: nowrap; transition: filter .15s, background .15s; }
+  .btn:hover { filter: brightness(1.06); }
+  .btn:disabled { opacity: .55; cursor: default; filter: none; }
+  .btn.block { width: 100%; padding: 11px 14px; }
+  .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { background: #f9fafb; filter: none; }
+  .btn.danger { background: var(--red); }
+  .btn.green { background: var(--green); }
+  .btn.sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+  .linkbtn { background: none; border: 0; color: var(--brand); font-weight: 600; cursor: pointer; padding: 2px 4px; font-size: 12.5px; }
+  .linkbtn:hover { text-decoration: underline; }
+  .linkbtn.red { color: var(--red); }
+
+  /* ---------- shell ---------- */
+  header.top { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--line); }
+  .top-inner { max-width: 1200px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+  .top-inner .logo { margin: 0; }
+  .top-inner .logo-mark { width: 34px; height: 34px; border-radius: 10px; }
+  .top-inner .logo h1 { font-size: 16px; }
+  .spacer { flex: 1; }
+  .me { text-align: right; font-size: 12.5px; line-height: 1.25; }
+  .me b { display: block; font-size: 13px; }
+  nav.tabs { max-width: 1200px; margin: 0 auto; padding: 0 12px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs button { border: 0; background: none; padding: 10px 12px 11px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2.5px solid transparent; white-space: nowrap; }
+  nav.tabs button[aria-selected=true] { color: var(--brand); border-bottom-color: var(--brand); }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px 16px 60px; }
+  .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .section-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .pad { padding: 14px 16px; }
+  .notice { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .notice.amber { background: var(--amber-soft); color: #78350f; }
+  .notice.red { background: var(--red-soft); color: #7f1d1d; }
+  .notice.green { background: var(--green-soft); color: #14532d; }
+  .notice.brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .notice .grow { flex: 1; }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+
+  /* ---------- monitor ---------- */
+  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .person { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .person-top { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
+  .person-top .who { flex: 1; min-width: 0; }
+  .person-top .who b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .person-nums div { background: var(--bg); border-radius: 10px; padding: 6px 4px; }
+  .person-nums b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .person-nums span { font-size: 11px; color: var(--muted); }
+  .person-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .person.idle { border-color: #fca5a5; animation: idleflash 1.6s ease-in-out infinite; }
+  @keyframes idleflash { 50% { box-shadow: 0 0 0 4px rgba(220,38,38,.18); } }
+  @media (prefers-reduced-motion: reduce) { .person.idle { animation: none; } }
+
+  .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .chip.nodot::before { display: none; }
+  .chip.green { background: var(--green-soft); color: var(--green); }
+  .chip.amber { background: var(--amber-soft); color: var(--amber); }
+  .chip.red { background: var(--red-soft); color: var(--red); }
+  .chip.violet { background: var(--violet-soft); color: var(--violet); }
+  .chip.brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .chip.grey { background: #f3f4f6; color: var(--muted); }
+
+  /* ---------- tables ---------- */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; padding: 10px 12px; background: #fafafb; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: #fafaff; }
+  td.nowrap, th.nowrap { white-space: nowrap; }
+  td .sub { display: block; color: var(--muted); font-size: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 2px; }
+  input[type=checkbox] { accent-color: var(--brand); width: 16px; height: 16px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .filters > * { flex: 1 1 160px; }
+  .filters input[type=search] { flex: 2 1 220px; }
+  .bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 12px; background: var(--brand-soft); border-radius: 12px; }
+  .bulkbar select { width: auto; min-width: 170px; }
+  .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  .list-item { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid #f0f1f4; }
+  .list-item:last-child { border-bottom: 0; }
+  .list-item .grow { flex: 1; min-width: 0; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 12.5px; white-space: pre-line; }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .card-head h3 { margin: 0; font-size: 15px; font-weight: 800; flex: 1; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
+
+  /* ---------- modal ---------- */
+  .modal-back { position: fixed; inset: 0; background: rgba(17,24,39,.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+  .modal { background: #fff; border-radius: 18px; width: 100%; max-width: 520px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(17,24,39,.25); }
+  .modal.wide { max-width: 760px; }
+  .modal-head { padding: 16px 18px 8px; display: flex; align-items: flex-start; gap: 10px; }
+  .modal-head h3 { margin: 0; font-size: 17px; font-weight: 800; flex: 1; }
+  .modal-body { padding: 6px 18px 12px; overflow-y: auto; }
+  .modal-foot { padding: 12px 18px 16px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); }
+  .x { border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
+  .map-table td, .map-table th { padding: 6px 8px; }
+  .map-table select { min-width: 150px; }
+  .preview { font-size: 12px; color: var(--muted); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin: 10px 0; }
+  .progress div { height: 100%; background: var(--brand); width: 0; transition: width .2s; }
+
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 60; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .toast.err { background: var(--red); }
+  .empty { padding: 36px 16px; text-align: center; color: var(--muted); }
+  .spin { width: 18px; height: 18px; border: 2.5px solid var(--brand-soft); border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 640px) {
+    .hide-sm { display: none; }
+    .me { display: none; }
+    main { padding: 12px 12px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ======================================================= login -->
+<div id="loginView" class="login-wrap" hidden>
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="logo">
+      <div class="logo-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+      </div>
+      <div><h1>CallDesk Admin</h1><p>JMJ telecalling · admins &amp; managers</p></div>
+    </div>
+    <label class="field"><span>Mobile number or email</span>
+      <input type="text" id="loginId" autocomplete="username" inputmode="email" required placeholder="98765 43210">
+    </label>
+    <label class="field"><span>PIN</span>
+      <input type="password" id="loginPin" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" maxlength="6" required placeholder="••••">
+    </label>
+    <p class="error" id="loginError" hidden></p>
+    <button class="btn block" id="loginBtn" type="submit" style="margin-top:8px">Log in</button>
+    <p class="hint" style="margin-top:14px">Telecallers log in on the CallDesk app, not here. 10 wrong PINs lock a number for 15 minutes.</p>
+  </form>
+</div>
+
+<!-- ======================================================= app -->
+<div id="appView" hidden>
+  <header class="top">
+    <div class="top-inner">
+      <div class="logo">
+        <div class="logo-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+        </div>
+        <div><h1>CallDesk Admin</h1></div>
+      </div>
+      <div class="spacer"></div>
+      <div class="me"><b id="meName"></b><span class="muted" id="meRole"></span></div>
+      <button class="btn ghost sm" id="logoutBtn" type="button">Log out</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="monitor" aria-selected="true">Live monitor</button>
+      <button role="tab" data-tab="staff" aria-selected="false">Staff &amp; PINs</button>
+      <button role="tab" data-tab="leads" aria-selected="false">Leads</button>
+      <button role="tab" data-tab="setup" aria-selected="false">Templates &amp; campaigns</button>
+    </nav>
+  </header>
+  <main>
+    <div id="globalNotice"></div>
+    <section id="tab-monitor"></section>
+    <section id="tab-staff" hidden></section>
+    <section id="tab-leads" hidden></section>
+    <section id="tab-setup" hidden></section>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+'use strict';
+// ============================================================================
+// Settings — the same Supabase project as the CallDesk telecaller app.
+// The publishable key is meant to be public. Everything this page changes goes
+// through admin_* database functions that check the admin's login session.
+// ============================================================================
+const SUPABASE_URL = 'https://conyoyqbhrqvmfhdyiij.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ILfg2j7jqNg1SBLLW5uzeQ_E4B6oCI1';
+const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+
+const STAGES = ['Fresh Inquiry', 'Hot', 'Warm', 'Cold', 'Follow-up', 'No Follow-up', 'Nurture', 'DND', 'Death'];
+const STATUSES = ['Uncontacted', 'In-Progress', 'Converted', 'Lost', 'Closed by System'];
+const SESSION_KEY = 'calldesk_admin_session';
+
+// ---------------------------------------------------------------- helpers
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const digits = (v) => String(v ?? '').replace(/\D/g, '');
+const last10 = (v) => digits(v).slice(-10);
+const fmtPhone = (v) => { const d = last10(v); return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : String(v ?? ''); };
+const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
+const pad2 = (n) => String(n).padStart(2, '0');
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function endOfToday() { const d = new Date(); d.setHours(23, 59, 59, 999); return d; }
+function ymdLocal(d = new Date()) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function fmtTime(iso) { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+function fmtWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const today = startOfToday(); const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((day - today) / 86400000);
+  const t = fmtTime(iso);
+  if (diff === 0) return `Today ${t}`;
+  if (diff === -1) return `Yesterday ${t}`;
+  if (diff === 1) return `Tomorrow ${t}`;
+  return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${t}`;
+}
+function ago(iso) {
+  if (!iso) return 'never';
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${m % 60} min ago`;
+  return `${Math.floor(h / 24)} d ago`;
+}
+function hm(sec) { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; }
+function store(key, val) { try { val === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(val)); } catch (_) {} }
+function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } }
+
+function toast(msg, isErr = false) {
+  const root = $('#toastRoot');
+  root.innerHTML = `<div class="toast${isErr ? ' err' : ''}" role="status">${esc(msg)}</div>`;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { root.innerHTML = ''; }, isErr ? 6000 : 3000);
+}
+
+// ---------------------------------------------------------------- API
+class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
+
+async function call(path, { method = 'GET', body, headers = {} } = {}) {
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      method,
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new ApiError('No connection. Check your internet and try again.', 0);
+  }
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+  if (!res.ok) {
+    const msg = (data && data.message) || `Error ${res.status}`;
+    const err = new ApiError(msg, res.status, data && data.code);
+    if (res.status === 401 || (data && data.code === 'PT401')) sessionEnded(msg);
+    throw err;
+  }
+  return { data, res };
+}
+
+const rpc = async (fn, params = {}) => (await call(`rpc/${fn}`, { method: 'POST', body: params })).data;
+const admin = (fn, params = {}) => rpc(fn, { p_token: session && session.token, ...params });
+async function select(table, query, { count = false } = {}) {
+  const { data, res } = await call(`${table}?${query}`, { headers: count ? { Prefer: 'count=exact' } : {} });
+  let total = null;
+  if (count) { const cr = res.headers.get('content-range') || ''; const t = cr.split('/')[1]; total = t && t !== '*' ? Number(t) : null; }
+  return { rows: Array.isArray(data) ? data : [], total };
+}
+async function selectAll(table, query, cap = 20000) {
+  const out = [];
+  for (let offset = 0; offset < cap; offset += 1000) {
+    const { rows } = await select(table, `${query}&limit=1000&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- state
+let session = load(SESSION_KEY);   // { token, id, name, role }
+let staff = [];                    // from admin_staff()
+let campaigns = [];
+let templates = [];
+let settings = {};
+let activeTab = 'monitor';
+let monitorTimer = null;
+const staffById = () => Object.fromEntries(staff.map((s) => [s.id, s]));
+const isAdmin = () => session && session.role === 'admin';
+const telecallers = () => staff.filter((s) => s.role === 'telecaller');
+const activeTelecallers = () => telecallers().filter((s) => s.is_active);
+
+function sessionEnded(msg) {
+  if (!session) return;
+  session = null; store(SESSION_KEY, null);
+  stopMonitor();
+  closeModal();
+  showLogin(msg && /expired/i.test(msg) ? 'Your session ended. Please log in again.' : msg);
+}
+
+// ---------------------------------------------------------------- login
+function showLogin(message) {
+  $('#appView').hidden = true;
+  $('#loginView').hidden = false;
+  const e = $('#loginError');
+  e.hidden = !message; e.textContent = message || '';
+  setTimeout(() => $('#loginId').focus(), 30);
+}
+
+$('#loginForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const id = $('#loginId').value.trim();
+  const pin = $('#loginPin').value.trim();
+  const errEl = $('#loginError');
+  errEl.hidden = true;
+  if (!id || !pin) return;
+  const btn = $('#loginBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    const res = await rpc('admin_login', { p_login: id, p_pin: pin });
+    if (!res || !res.session_token) throw new Error('Mobile number / email or PIN is incorrect.');
+    session = { token: res.session_token, id: res.id, name: res.name, role: res.role, defaultPin: !!res.default_pin };
+    store(SESSION_KEY, session);
+    $('#loginPin').value = '';
+    await startApp();
+  } catch (e) {
+    errEl.textContent = e.message; errEl.hidden = false;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Log in';
+  }
+});
+
+$('#logoutBtn').addEventListener('click', async () => {
+  try { await admin('admin_logout'); } catch (_) {}
+  session = null; store(SESSION_KEY, null); stopMonitor();
+  showLogin();
+});
+
+async function startApp() {
+  $('#loginView').hidden = true;
+  $('#appView').hidden = false;
+  $('#meName').textContent = session.name || '';
+  $('#meRole').textContent = session.role === 'admin' ? 'Admin' : 'Manager';
+  renderGlobalNotice();
+  try {
+    await refreshBasics();
+  } catch (e) {
+    if (session) toast(e.message, true);
+    return;
+  }
+  switchTab(activeTab);
+}
+
+async function refreshBasics() {
+  const [st, camp, tpl, set] = await Promise.all([
+    admin('admin_staff'),
+    select('campaigns', 'select=*&order=created_at.desc'),
+    select('whatsapp_templates', 'select=*&order=title.asc'),
+    select('app_settings', 'select=*&id=eq.1'),
+  ]);
+  staff = Array.isArray(st) ? st : [];
+  campaigns = camp.rows;
+  templates = tpl.rows;
+  settings = set.rows[0] || {};
+}
+
+function renderGlobalNotice() {
+  const root = $('#globalNotice');
+  if (session && session.defaultPin) {
+    root.innerHTML = `<div class="notice amber"><div class="grow"><b>You're using the default PIN 1234.</b> Change it so nobody else can log in as you.</div><button class="btn sm" type="button" id="changeOwnPin">Change my PIN</button></div>`;
+    $('#changeOwnPin').onclick = () => pinModal({ id: session.id, name: session.name, role: session.role }, true);
+  } else root.innerHTML = '';
+}
+
+// ---------------------------------------------------------------- tabs
+$$('nav.tabs button').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+function switchTab(tab) {
+  activeTab = tab;
+  $$('nav.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  ['monitor', 'staff', 'leads', 'setup'].forEach((t) => { $(`#tab-${t}`).hidden = t !== tab; });
+  stopMonitor();
+  if (tab === 'monitor') renderMonitor();
+  if (tab === 'staff') renderStaff();
+  if (tab === 'leads') renderLeads();
+  if (tab === 'setup') renderSetup();
+}
+
+// ---------------------------------------------------------------- modal
+function openModal({ title, body, foot, wide = false, onClose }) {
+  const root = $('#modalRoot');
+  root.innerHTML = `<div class="modal-back"><div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal-head"><h3>${esc(title)}</h3><button class="x" type="button" aria-label="Close">×</button></div>
+    <div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div></div>`;
+  const back = $('.modal-back', root);
+  const close = () => { closeModal(); onClose && onClose(); };
+  $('.x', root).onclick = close;
+  back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+  document.addEventListener('keydown', escClose);
+  const first = $('input:not([type=checkbox]), select, textarea', root);
+  if (first) setTimeout(() => first.focus(), 30);
+  return root;
+}
+function escClose(e) { if (e.key === 'Escape' && !$('#modalRoot').dataset.busy) closeModal(); }
+function closeModal() { $('#modalRoot').innerHTML = ''; delete $('#modalRoot').dataset.busy; document.removeEventListener('keydown', escClose); }
+function confirmModal(title, text, okLabel = 'Yes', danger = false) {
+  return new Promise((resolve) => {
+    const root = openModal({
+      title, body: `<p style="margin:4px 0 6px">${esc(text)}</p>`,
+      foot: `<button class="btn ghost" type="button" data-no>Cancel</button><button class="btn${danger ? ' danger' : ''}" type="button" data-yes>${esc(okLabel)}</button>`,
+      onClose: () => resolve(false),
+    });
+    $('[data-no]', root).onclick = () => { closeModal(); resolve(false); };
+    $('[data-yes]', root).onclick = () => { closeModal(); resolve(true); };
+  });
+}
+async function busy(btn, fn) {
+  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  $('#modalRoot').dataset.busy = '1';
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = label; delete $('#modalRoot').dataset.busy; }
+}
+
+// ============================================================================
+// LIVE MONITOR
+// ============================================================================
+function stopMonitor() { if (monitorTimer) { clearInterval(monitorTimer); monitorTimer = null; } }
+
+async function renderMonitor() {
+  const root = $('#tab-monitor');
+  if (!root.dataset.ready) {
+    root.innerHTML = `<div class="section-head"><h2>Live monitor</h2><span class="muted small" id="monUpdated"></span><div class="spacer"></div>
+      <button class="btn ghost sm" type="button" id="monRefresh">Refresh</button></div><div id="monBody"><div class="empty"><span class="spin"></span></div></div>`;
+    $('#monRefresh').onclick = () => loadMonitor(true);
+    root.dataset.ready = '1';
+  }
+  await loadMonitor(false);
+  monitorTimer = setInterval(() => loadMonitor(false), 30000);
+}
+
+async function loadMonitor(manual) {
+  try {
+    const since = startOfToday().toISOString();
+    const [st, totals, att, fu, set] = await Promise.all([
+      admin('admin_staff'),
+      rpc('get_leaderboard_today', { p_since: since }),
+      select('attendance_logs', `select=user_id,first_login_at&login_date=eq.${ymdLocal()}`),
+      selectAll('leads', `select=assigned_to,follow_up_date&follow_up_date=lte.${encodeURIComponent(endOfToday().toISOString())}&status=in.(Uncontacted,In-Progress)&stage_tag=not.in.(%22No%20Follow-up%22,DND,Death)`, 5000),
+      select('app_settings', 'select=*&id=eq.1'),
+    ]);
+    staff = Array.isArray(st) ? st : staff;
+    settings = set.rows[0] || settings;
+    const byUser = Object.fromEntries((Array.isArray(totals) ? totals : []).map((t) => [t.user_id, t]));
+    const firstLogin = {};
+    att.rows.forEach((a) => { if (!firstLogin[a.user_id] || a.first_login_at < firstLogin[a.user_id]) firstLogin[a.user_id] = a.first_login_at; });
+    const fuCount = {};
+    fu.forEach((l) => { if (l.assigned_to) fuCount[l.assigned_to] = (fuCount[l.assigned_to] || 0) + 1; });
+    drawMonitor(byUser, firstLogin, fuCount);
+    $('#monUpdated').textContent = `Updated ${fmtTime(new Date().toISOString())} · refreshes every 30 s`;
+    if (manual) toast('Updated');
+  } catch (e) {
+    if (session) $('#monBody').innerHTML = `<div class="notice red">${esc(e.message)}</div>`;
+  }
+}
+
+function presence(s, loggedInToday) {
+  const idleMin = Number(settings.idle_threshold_minutes) || 15;
+  const status = s.current_status || 'Offline';
+  const quietMin = s.last_active_at ? Math.floor((Date.now() - new Date(s.last_active_at).getTime()) / 60000) : null;
+  if (!loggedInToday) return { label: 'Not logged in today', cls: 'grey', idle: false, absent: true };
+  if (status === 'On Call') return { label: 'On call', cls: 'brand', idle: false };
+  if (status === 'On Break') return { label: 'On break', cls: 'violet', idle: false };
+  if (status === 'Offline') return { label: 'Offline', cls: 'grey', idle: false, absent: true };
+  if (status === 'Idle' || (quietMin !== null && quietMin >= idleMin)) return { label: `Idle ${quietMin ?? ''} min`, cls: 'red', idle: true };
+  return { label: 'Online', cls: 'green', idle: false };
+}
+
+function drawMonitor(byUser, firstLogin, fuCount) {
+  const people = activeTelecallers();
+  let calls = 0, connected = 0, talk = 0, online = 0, onCall = 0, idle = 0, absent = 0;
+  const cards = people.map((s) => {
+    const t = byUser[s.id] || {};
+    const p = presence(s, !!firstLogin[s.id]);
+    calls += Number(t.calls || 0); connected += Number(t.connected || 0); talk += Number(t.talk_seconds || 0);
+    if (p.absent) absent++; else online++;
+    if (p.label === 'On call') onCall++;
+    if (p.idle) idle++;
+    const fus = fuCount[s.id] || 0;
+    return { s, t, p, fus, html: `<div class="card person${p.idle ? ' idle' : ''}">
+      <div class="person-top"><div class="avatar">${esc(initials(s.name))}</div>
+        <div class="who"><b>${esc(s.name)}</b><span class="muted small">${firstLogin[s.id] ? `In at ${esc(fmtTime(firstLogin[s.id]))} · active ${esc(ago(s.last_active_at))}` : 'No login today'}</span></div>
+        <span class="chip ${p.cls}">${esc(p.label)}</span></div>
+      <div class="person-nums">
+        <div><b>${Number(t.calls || 0)}</b><span>Calls</span></div>
+        <div><b>${Number(t.connected || 0)}</b><span>Connected</span></div>
+        <div><b>${esc(hm(t.talk_seconds))}</b><span>Talk time</span></div>
+      </div>
+      <div class="person-foot"><span>${fus} follow-up${fus === 1 ? '' : 's'} due today</span><div class="spacer"></div>
+        ${fus ? `<button class="linkbtn" type="button" data-transfer="${esc(s.id)}">Transfer follow-ups</button>` : ''}</div>
+    </div>` };
+  });
+  // most urgent first: idle, then absent with follow-ups, then the rest by calls
+  cards.sort((a, b) => (b.p.idle - a.p.idle) || ((b.p.absent && b.fus > 0) - (a.p.absent && a.fus > 0)) || (Number(b.t.calls || 0) - Number(a.t.calls || 0)));
+  const talkGoal = (Number(settings.daily_talk_time_goal_minutes) || 120) * 60;
+  $('#monBody').innerHTML = `
+    <div class="stats">
+      <div class="stat"><b>${online}<span class="muted" style="font-size:14px;font-weight:600"> / ${people.length}</span></b><span>Logged in now</span></div>
+      <div class="stat"><b>${onCall}</b><span>On a call</span></div>
+      <div class="stat"><b style="color:${idle ? 'var(--red)' : 'inherit'}">${idle}</b><span>Idle (${Number(settings.idle_threshold_minutes) || 15}+ min)</span></div>
+      <div class="stat"><b>${calls}</b><span>Calls today</span></div>
+      <div class="stat"><b>${connected}</b><span>Connected</span></div>
+      <div class="stat"><b>${esc(hm(talk))}</b><span>Talk time (goal ${esc(hm(talkGoal))} each)</span></div>
+    </div>
+    ${people.length ? `<div class="people">${cards.map((c) => c.html).join('')}</div>` : `<div class="card empty">No active telecallers yet. Add them under Staff &amp; PINs.</div>`}`;
+  $$('[data-transfer]').forEach((b) => { b.onclick = () => transferModal(b.dataset.transfer, firstLogin); });
+}
+
+async function transferModal(fromId, firstLogin) {
+  const from = staffById()[fromId];
+  if (!from) return;
+  const root = openModal({
+    title: `Transfer ${from.name}'s follow-ups`, wide: true,
+    body: `<p class="muted small" style="margin-top:0">Their open follow-ups due today are shared out, earliest first, between the people you tick. Leads reassigned by someone else meanwhile are left alone.</p>
+      <label class="check"><input type="checkbox" id="trOverdue" checked><span>Include overdue follow-ups from earlier days</span></label>
+      <div id="trLeads" class="muted small" style="margin:8px 0">Loading…</div>
+      <div style="font-weight:700;margin:12px 0 6px">Share between</div>
+      <div id="trTo">${activeTelecallers().filter((s) => s.id !== fromId).map((s) => {
+        const here = !!firstLogin[s.id] && !['Offline'].includes(s.current_status);
+        return `<label class="check"><input type="checkbox" value="${esc(s.id)}" ${here && s.current_status !== 'On Break' ? 'checked' : ''}><span>${esc(s.name)} <span class="muted small">· ${here ? esc(s.current_status || 'Online') : 'not logged in today'}</span></span></label>`;
+      }).join('') || '<p class="muted">No other active telecallers.</p>'}</div>
+      <p class="error" id="trErr" hidden></p>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="trGo" disabled>Transfer</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  let leads = [];
+  const loadLeads = async () => {
+    $('#trLeads').textContent = 'Loading…';
+    const from = $('#trOverdue').checked ? '' : `&follow_up_date=gte.${encodeURIComponent(startOfToday().toISOString())}`;
+    leads = await selectAll('leads', `select=id,contact_name,follow_up_date&assigned_to=eq.${fromId}&follow_up_date=lte.${encodeURIComponent(endOfToday().toISOString())}${from}&status=in.(Uncontacted,In-Progress)&stage_tag=not.in.(%22No%20Follow-up%22,DND,Death)&order=follow_up_date.asc`, 5000);
+    $('#trLeads').innerHTML = leads.length ? `<b>${leads.length}</b> follow-up${leads.length === 1 ? '' : 's'} to move.` : 'No open follow-ups to move.';
+    $('#trGo').disabled = !leads.length;
+  };
+  $('#trOverdue').onchange = () => loadLeads().catch((e) => { $('#trLeads').textContent = e.message; });
+  await loadLeads().catch((e) => { $('#trLeads').textContent = e.message; });
+  $('#trGo').onclick = () => busy($('#trGo'), async () => {
+    const to = $$('#trTo input:checked').map((i) => i.value);
+    const err = $('#trErr');
+    if (!to.length) { err.textContent = 'Tick at least one person.'; err.hidden = false; return; }
+    const groups = Object.fromEntries(to.map((id) => [id, []]));
+    leads.forEach((l, i) => groups[to[i % to.length]].push(l.id));
+    let moved = 0;
+    for (const [uid, ids] of Object.entries(groups)) {
+      if (!ids.length) continue;
+      moved += Number(await admin('admin_update_leads', { p_leads: ids, p_patch: { assigned_to: uid } })) || 0;
+    }
+    closeModal();
+    toast(`${moved} follow-up${moved === 1 ? '' : 's'} transferred`);
+    loadMonitor(false);
+  }).catch((e) => { const err = $('#trErr'); if (err) { err.textContent = e.message; err.hidden = false; } });
+}
+
+// ============================================================================
+// STAFF & PINS
+// ============================================================================
+async function renderStaff() {
+  const root = $('#tab-staff');
+  root.innerHTML = `<div class="section-head"><h2>Staff &amp; PINs</h2><div class="spacer"></div>
+    <button class="btn" type="button" id="addStaff">+ Add staff</button></div><div id="staffBody"><div class="empty"><span class="spin"></span></div></div>`;
+  $('#addStaff').onclick = () => staffModal(null);
+  try { staff = await admin('admin_staff') || []; } catch (e) { if (session) $('#staffBody').innerHTML = `<div class="notice red">${esc(e.message)}</div>`; return; }
+  drawStaff();
+}
+
+function canManage(s) { return isAdmin() || s.role === 'telecaller' || s.id === session.id; }
+
+function drawStaff() {
+  const defaults = staff.filter((s) => s.is_active && s.default_pin);
+  const noKey = staff.filter((s) => s.is_active && s.role === 'telecaller' && !s.crm_key_end);
+  const roleChip = (r) => r === 'admin' ? '<span class="chip violet nodot">Admin</span>' : r === 'manager' ? '<span class="chip brand nodot">Manager</span>' : '<span class="chip grey nodot">Telecaller</span>';
+  $('#staffBody').innerHTML = `
+    ${defaults.length ? `<div class="notice amber"><div class="grow"><b>${defaults.length} ${defaults.length === 1 ? 'person still uses' : 'people still use'} PIN 1234:</b> ${esc(defaults.map((s) => s.name).join(', '))}. Give each a new PIN.</div></div>` : ''}
+    ${noKey.length ? `<div class="notice brand"><div class="grow"><b>No CRM key yet:</b> ${esc(noKey.map((s) => s.name).join(', '))}. Add each person's Access_Key from the JMJ CRM Staff tab so their calls reach the CRM.</div></div>` : ''}
+    <div class="card"><div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Mobile</th><th class="hide-sm">Status</th><th>PIN</th><th>CRM key</th><th class="hide-sm">Phones</th><th class="hide-sm">Calls/day</th><th></th></tr></thead>
+      <tbody>${staff.map((s) => `<tr${s.is_active ? '' : ' style="opacity:.55"'}>
+        <td><b>${esc(s.name)}</b><span class="sub">${roleChip(s.role)}${s.is_active ? '' : ' <span class="chip red nodot">Switched off</span>'}</span></td>
+        <td class="nowrap">${esc(fmtPhone(s.phone))}${s.email ? `<span class="sub">${esc(s.email)}</span>` : ''}</td>
+        <td class="hide-sm nowrap">${esc(s.current_status || 'Offline')}<span class="sub">${esc(ago(s.last_active_at))}</span></td>
+        <td class="nowrap">${s.default_pin ? '<span class="chip amber">1234</span>' : '<span class="chip green">Set</span>'}</td>
+        <td class="nowrap">${s.crm_key_end ? `<span class="chip green nodot">••••${esc(s.crm_key_end)}</span>` : (s.role === 'telecaller' ? '<span class="chip grey nodot">Not set</span>' : '<span class="muted small">—</span>')}</td>
+        <td class="hide-sm">${Number(s.phones_signed_in || 0)}</td>
+        <td class="hide-sm">${s.role === 'telecaller' ? Number(s.daily_call_capacity || 0) : ''}</td>
+        <td><div class="actions">${canManage(s) ? `
+          <button class="linkbtn" type="button" data-edit="${esc(s.id)}">Edit</button>
+          <button class="linkbtn" type="button" data-pin="${esc(s.id)}">PIN</button>
+          <button class="linkbtn" type="button" data-key="${esc(s.id)}">CRM key</button>
+          ${s.phones_signed_in > 0 && s.id !== session.id ? `<button class="linkbtn red" type="button" data-out="${esc(s.id)}">Sign out phones</button>` : ''}` : '<span class="muted small">Admins only</span>'}
+        </div></td></tr>`).join('')}</tbody></table></div></div>`;
+  const byId = staffById();
+  $$('[data-edit]').forEach((b) => { b.onclick = () => staffModal(byId[b.dataset.edit]); });
+  $$('[data-pin]').forEach((b) => { b.onclick = () => pinModal(byId[b.dataset.pin]); });
+  $$('[data-key]').forEach((b) => { b.onclick = () => crmKeyModal(byId[b.dataset.key]); });
+  $$('[data-out]').forEach((b) => {
+    b.onclick = async () => {
+      const s = byId[b.dataset.out];
+      if (!(await confirmModal('Sign out phones', `Sign ${s.name} out of the CallDesk app on every phone? They log in again with their PIN.`, 'Sign out', true))) return;
+      try { const n = await admin('admin_sign_out', { p_user: s.id }); toast(`Signed out of ${n} phone${n === 1 ? '' : 's'}`); renderStaff(); }
+      catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+function staffModal(s) {
+  const isNew = !s;
+  const roles = isAdmin() ? ['telecaller', 'manager', 'admin'] : ['telecaller'];
+  const root = openModal({
+    title: isNew ? 'Add staff' : `Edit ${s.name}`,
+    body: `<form id="staffForm">
+      <label class="field"><span>Name *</span><input type="text" name="name" required value="${esc(s?.name || '')}"></label>
+      <div class="form-row">
+        <label class="field"><span>Mobile number * (used to log in)</span><input type="tel" name="phone" required value="${esc(s ? last10(s.phone) : '')}" placeholder="98765 43210"></label>
+        <label class="field"><span>Email (optional)</span><input type="email" name="email" value="${esc(s?.email || '')}"></label>
+      </div>
+      <div class="form-row">
+        <label class="field"><span>Role</span><select name="role">${roles.map((r) => `<option value="${r}" ${(s?.role || 'telecaller') === r ? 'selected' : ''}>${r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select></label>
+        <label class="field"><span>Calls per day (lead split)</span><input type="number" name="cap" min="0" max="1000" value="${esc(s?.daily_call_capacity ?? 100)}"></label>
+      </div>
+      ${isNew ? `<label class="field"><span>PIN (4–6 digits)</span><input type="text" name="pin" inputmode="numeric" maxlength="6" placeholder="Leave empty for 1234"><div class="hint">Share it with them privately. You can change it any time.</div></label>` : ''}
+      ${!isNew && s.id !== session.id ? `<label class="check"><input type="checkbox" name="active" ${s.is_active ? 'checked' : ''}><span>Active — can log in. Switching off also signs them out of every phone.</span></label>` : ''}
+      <p class="error" id="staffErr" hidden></p></form>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="staffSave">${isNew ? 'Add' : 'Save'}</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  const save = () => busy($('#staffSave'), async () => {
+    const f = $('#staffForm');
+    const payload = {
+      id: s?.id || null,
+      name: f.name.value.trim(),
+      phone: f.phone.value,
+      email: f.email.value.trim(),
+      role: f.role.value,
+      daily_call_capacity: f.cap.value,
+      is_active: f.active ? f.active.checked : (s ? s.is_active : true),
+    };
+    if (isNew && f.pin.value.trim()) payload.pin = f.pin.value.trim();
+    try {
+      await admin('admin_staff_save', { p_staff: payload });
+      closeModal();
+      toast(isNew ? `${payload.name} added` : 'Saved');
+      await renderStaff();
+    } catch (e) { const err = $('#staffErr'); err.textContent = e.message; err.hidden = false; }
+  });
+  $('#staffSave').onclick = save;
+  $('#staffForm').onsubmit = (e) => { e.preventDefault(); save(); };
+}
+
+function pinModal(s, own = false) {
+  const root = openModal({
+    title: own ? 'Change my PIN' : `New PIN for ${s.name}`,
+    body: `<form id="pinForm">
+      <label class="field"><span>New PIN (4–6 digits)</span><input type="password" name="pin" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>
+      <label class="field"><span>Type it again</span><input type="password" name="pin2" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>
+      <p class="hint">${own ? 'You stay logged in here. Other places you\'re logged in will ask for the new PIN.' : `${esc(s.name)} is signed out of the app on every phone and logs in again with the new PIN.`}</p>
+      <p class="error" id="pinErr" hidden></p></form>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="pinSave">Save PIN</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  const save = () => busy($('#pinSave'), async () => {
+    const f = $('#pinForm'); const err = $('#pinErr');
+    const pin = f.pin.value.trim();
+    if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'PIN must be 4 to 6 digits.'; err.hidden = false; return; }
+    if (pin === '1234') { err.textContent = 'Pick something other than 1234.'; err.hidden = false; return; }
+    if (pin !== f.pin2.value.trim()) { err.textContent = 'The two PINs don\'t match.'; err.hidden = false; return; }
+    try {
+      await admin('admin_set_pin', { p_user: s.id, p_pin: pin });
+      closeModal();
+      toast('PIN changed');
+      if (own) { session.defaultPin = false; store(SESSION_KEY, session); renderGlobalNotice(); }
+      if (activeTab === 'staff') renderStaff();
+    } catch (e) { err.textContent = e.message; err.hidden = false; }
+  });
+  $('#pinSave').onclick = save;
+  $('#pinForm').onsubmit = (e) => { e.preventDefault(); save(); };
+}
+
+function crmKeyModal(s) {
+  const root = openModal({
+    title: `CRM key for ${s.name}`,
+    body: `<form id="keyForm">
+      <p class="muted small" style="margin-top:0">Their <b>Access_Key</b> from the JMJ CRM <b>Staff</b> tab. The app sends their calls, notes and renewal updates to the CRM with it. ${s.crm_key_end ? `Current key ends in <b>${esc(s.crm_key_end)}</b>.` : 'No key saved yet.'}</p>
+      <label class="field"><span>Access_Key</span><input type="text" name="key" autocomplete="off" spellcheck="false" placeholder="Paste the key"></label>
+      <p class="hint">It reaches their phone the next time they log in to the app with their PIN.</p>
+      <p class="error" id="keyErr" hidden></p></form>`,
+    foot: `${s.crm_key_end ? '<button class="btn ghost" type="button" id="keyClear" style="margin-right:auto">Remove key</button>' : ''}<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="keySave">Save key</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  const put = (key) => admin('admin_set_crm_key', { p_user: s.id, p_key: key });
+  const save = () => busy($('#keySave'), async () => {
+    const key = $('#keyForm').key.value.trim(); const err = $('#keyErr');
+    if (key.length < 12) { err.textContent = 'That looks too short for a CRM Access_Key.'; err.hidden = false; return; }
+    try { await put(key); closeModal(); toast('CRM key saved'); renderStaff(); } catch (e) { err.textContent = e.message; err.hidden = false; }
+  });
+  $('#keySave').onclick = save;
+  $('#keyForm').onsubmit = (e) => { e.preventDefault(); save(); };
+  const clear = $('#keyClear');
+  if (clear) clear.onclick = () => busy(clear, async () => { try { await put(''); closeModal(); toast('CRM key removed'); renderStaff(); } catch (e) { toast(e.message, true); } });
+}
+
+// ============================================================================
+// LEADS
+// ============================================================================
+const leadState = { campaign: '', status: '', owner: '', stage: '', q: '', page: 0, size: 50, selected: new Set(), rows: [], total: 0 };
+
+function renderLeads() {
+  const root = $('#tab-leads');
+  const owners = staff.filter((s) => s.is_active);
+  root.innerHTML = `<div class="section-head"><h2>Leads</h2><span class="muted small" id="leadCount"></span><div class="spacer"></div>
+      <button class="btn" type="button" id="uploadBtn">⬆ Upload Excel / CSV</button></div>
+    <div id="importBanner"></div>
+    <div class="filters">
+      <input type="search" id="fQ" placeholder="Search name or number" value="${esc(leadState.q)}">
+      <select id="fCampaign"><option value="">All campaigns</option><option value="none">No campaign</option>${campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
+      <select id="fOwner"><option value="">Everyone</option><option value="none">Unassigned</option>${owners.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
+      <select id="fStatus"><option value="">All statuses</option>${STATUSES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
+      <select id="fStage"><option value="">All stages</option>${STAGES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
+    </div>
+    <div id="bulkBar"></div>
+    <div class="card"><div class="table-wrap" id="leadTable"><div class="empty"><span class="spin"></span></div></div><div class="pager" id="leadPager"></div></div>`;
+  $('#fCampaign').value = leadState.campaign; $('#fOwner').value = leadState.owner; $('#fStatus').value = leadState.status; $('#fStage').value = leadState.stage;
+  const refilter = () => {
+    leadState.campaign = $('#fCampaign').value; leadState.owner = $('#fOwner').value; leadState.status = $('#fStatus').value;
+    leadState.stage = $('#fStage').value; leadState.q = $('#fQ').value.trim(); leadState.page = 0; leadState.selected.clear(); loadLeads();
+  };
+  ['#fCampaign', '#fOwner', '#fStatus', '#fStage'].forEach((id) => { $(id).onchange = refilter; });
+  let t; $('#fQ').oninput = () => { clearTimeout(t); t = setTimeout(refilter, 350); };
+  $('#uploadBtn').onclick = () => uploadModal();
+  loadLeads();
+}
+
+function leadQuery() {
+  const p = ['select=id,contact_name,primary_phone,alt_phone,campaign_id,assigned_to,status,stage_tag,follow_up_date,updated_at,custom_fields'];
+  if (leadState.campaign === 'none') p.push('campaign_id=is.null'); else if (leadState.campaign) p.push(`campaign_id=eq.${leadState.campaign}`);
+  if (leadState.owner === 'none') p.push('assigned_to=is.null'); else if (leadState.owner) p.push(`assigned_to=eq.${leadState.owner}`);
+  if (leadState.status) p.push(`status=eq.${encodeURIComponent(leadState.status)}`);
+  if (leadState.stage) p.push(`stage_tag=eq.${encodeURIComponent(leadState.stage)}`);
+  const q = leadState.q.replace(/[,()*%\\"]/g, ' ').trim();
+  if (q) {
+    const d = digits(q);
+    const parts = [`contact_name.ilike.*${q}*`];
+    if (d.length >= 3) parts.push(`primary_phone.ilike.*${d}*`, `alt_phone.ilike.*${d}*`);
+    p.push(`or=(${encodeURIComponent(parts.join(','))})`);
+  }
+  p.push('order=updated_at.desc.nullslast');
+  return p.join('&');
+}
+
+async function loadLeads() {
+  try {
+    const { rows, total } = await select('leads', `${leadQuery()}&limit=${leadState.size}&offset=${leadState.page * leadState.size}`, { count: true });
+    leadState.rows = rows; leadState.total = total ?? rows.length;
+    drawLeads();
+  } catch (e) { if (session) $('#leadTable').innerHTML = `<div class="notice red" style="margin:12px">${esc(e.message)}</div>`; }
+}
+
+function drawLeads() {
+  const byId = staffById();
+  const campName = Object.fromEntries(campaigns.map((c) => [c.id, c.name]));
+  const st = leadState;
+  $('#leadCount').textContent = `${st.total.toLocaleString()} lead${st.total === 1 ? '' : 's'}`;
+  const stageChip = (s) => {
+    const v = String(s || '');
+    const cls = /dnd|death/i.test(v) ? 'red' : /hot/i.test(v) ? 'amber' : /follow-up/i.test(v) && !/no/i.test(v) ? 'violet' : 'grey';
+    return v ? `<span class="chip ${cls} nodot">${esc(v)}</span>` : '';
+  };
+  $('#leadTable').innerHTML = st.rows.length ? `<table><thead><tr>
+      <th style="width:34px"><input type="checkbox" id="selAll" aria-label="Select all on this page"></th>
+      <th>Lead</th><th class="hide-sm">Campaign</th><th>Assigned to</th><th>Status</th><th class="hide-sm">Follow-up</th></tr></thead>
+    <tbody>${st.rows.map((l) => `<tr>
+      <td><input type="checkbox" data-sel="${esc(l.id)}" ${st.selected.has(l.id) ? 'checked' : ''} aria-label="Select ${esc(l.contact_name)}"></td>
+      <td><b>${esc(l.contact_name)}</b><span class="sub">${esc(fmtPhone(l.primary_phone))}${l.alt_phone ? ` · alt ${esc(fmtPhone(l.alt_phone))}` : ''}</span></td>
+      <td class="hide-sm">${esc(campName[l.campaign_id] || '—')}</td>
+      <td>${l.assigned_to ? esc(byId[l.assigned_to]?.name || 'Unknown') : '<span class="muted">Unassigned</span>'}</td>
+      <td class="nowrap">${esc(l.status || '')}<span class="sub">${stageChip(l.stage_tag)}</span></td>
+      <td class="hide-sm nowrap">${esc(fmtWhen(l.follow_up_date))}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty">No leads match. Upload an Excel or CSV file to add leads.</div>`;
+  const pages = Math.max(1, Math.ceil(st.total / st.size));
+  $('#leadPager').innerHTML = `<span class="muted small">Page ${st.page + 1} of ${pages}</span>
+    <button class="btn ghost sm" type="button" id="pgPrev" ${st.page === 0 ? 'disabled' : ''}>‹ Prev</button>
+    <button class="btn ghost sm" type="button" id="pgNext" ${st.page + 1 >= pages ? 'disabled' : ''}>Next ›</button>`;
+  $('#pgPrev').onclick = () => { st.page--; loadLeads(); };
+  $('#pgNext').onclick = () => { st.page++; loadLeads(); };
+  $$('[data-sel]').forEach((c) => { c.onchange = () => { c.checked ? st.selected.add(c.dataset.sel) : st.selected.delete(c.dataset.sel); drawBulk(); }; });
+  const all = $('#selAll');
+  if (all) {
+    all.checked = st.rows.length > 0 && st.rows.every((l) => st.selected.has(l.id));
+    all.onchange = () => { st.rows.forEach((l) => all.checked ? st.selected.add(l.id) : st.selected.delete(l.id)); drawLeads(); };
+  }
+  drawBulk();
+}
+
+function drawBulk() {
+  const n = leadState.selected.size;
+  const bar = $('#bulkBar');
+  if (!n) { bar.innerHTML = ''; return; }
+  bar.innerHTML = `<div class="bulkbar"><b>${n} selected</b>
+    <select id="bOwner"><option value="">Reassign to…</option><option value="none">Nobody (unassign)</option>${activeTelecallers().map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
+    <select id="bStage"><option value="">Set stage…</option>${STAGES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
+    <select id="bStatus"><option value="">Set status…</option>${STATUSES.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
+    <button class="btn sm" type="button" id="bApply">Apply</button>
+    <button class="linkbtn" type="button" id="bClear">Clear</button></div>`;
+  $('#bClear').onclick = () => { leadState.selected.clear(); drawLeads(); };
+  $('#bApply').onclick = () => busy($('#bApply'), async () => {
+    const patch = {};
+    const o = $('#bOwner').value, sg = $('#bStage').value, ss = $('#bStatus').value;
+    if (o) patch.assigned_to = o === 'none' ? null : o;
+    if (sg) patch.stage_tag = sg;
+    if (ss) patch.status = ss;
+    if (!Object.keys(patch).length) { toast('Pick what to change first', true); return; }
+    try {
+      const n2 = await admin('admin_update_leads', { p_leads: Array.from(leadState.selected), p_patch: patch });
+      toast(`${n2} lead${n2 === 1 ? '' : 's'} updated`);
+      leadState.selected.clear(); loadLeads();
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+// ---------------------------------------------------------------- Excel / CSV upload
+let sheetJs = null;
+function loadSheetJs() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (sheetJs) return sheetJs;
+  sheetJs = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = SHEETJS_URL; s.async = true;
+    s.onload = () => resolve(window.XLSX);
+    s.onerror = () => { sheetJs = null; reject(new Error('Could not load the Excel reader. Check your connection.')); };
+    document.head.appendChild(s);
+  });
+  return sheetJs;
+}
+
+const FIELD_GUESS = [
+  ['primary_phone', /^(mobile|phone|contact|whats ?app|cell)|mobile|phone no|phone number|contact no|contact number/i],
+  ['alt_phone', /alt|alternate|secondary|other (phone|number|mobile)|phone ?2|mobile ?2/i],
+  ['contact_name', /^name$|customer|client|insured|full ?name|contact name|lead name|^name\b/i],
+  ['email', /e-?mail/i],
+];
+
+async function readSheet(file) {
+  const XLSX = await loadSheetJs();
+  const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
+  const wb = isCsv
+    ? XLSX.read(await file.text(), { type: 'string', raw: true })
+    : XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  if (!ws) throw new Error('The file has no sheets.');
+  const shown = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', dateNF: 'yyyy-mm-dd', blankrows: false });
+  const raw = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false });
+  if (shown.length < 2) throw new Error('The file needs a header row and at least one lead.');
+  const headers = shown[0].map((h, i) => String(h || '').trim() || `Column ${i + 1}`);
+  // phone-like cells: take the stored number, not Excel's display (which can turn into 9.19E+11)
+  const cell = (r, c) => {
+    const v = raw[r] ? raw[r][c] : '';
+    if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) >= 1e6) return BigInt(Math.round(v)).toString();
+    return String(shown[r][c] ?? '').trim();
+  };
+  const rows = [];
+  for (let r = 1; r < shown.length; r++) {
+    const row = headers.map((_, c) => cell(r, c));
+    if (row.some((v) => v !== '')) rows.push(row);
+  }
+  return { headers, rows };
+}
+
+function guessMapping(headers) {
+  const map = headers.map(() => 'custom');
+  for (const [field, re] of FIELD_GUESS) {
+    const i = headers.findIndex((h, idx) => map[idx] === 'custom' && re.test(h));
+    if (i >= 0) map[i] = field;
+  }
+  return map;
+}
+
+// Each person gets rows in proportion to their calls per day, spread through the file.
+function splitAssignees(people, n) {
+  if (!people.length || !n) return Array(n).fill(null);
+  const weights = people.map((p) => Math.max(0, Number(p.daily_call_capacity) || 0));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const w = sum > 0 ? weights : people.map(() => 1);
+  const total = w.reduce((a, b) => a + b, 0);
+  const exact = w.map((x) => (x / total) * n);
+  const quota = exact.map(Math.floor);
+  let left = n - quota.reduce((a, b) => a + b, 0);
+  exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { quota[i]++; left--; } });
+  const current = people.map(() => 0); const out = [];
+  for (let k = 0; k < n; k++) {
+    let best = -1;
+    for (let i = 0; i < people.length; i++) { if (quota[i] <= 0) continue; current[i] += quota[i]; if (best < 0 || current[i] > current[best]) best = i; }
+    current[best] -= n; out.push(people[best].id);
+  }
+  return out;
+}
+
+function uploadModal() {
+  let sheet = null, mapping = [];
+  const people = activeTelecallers();
+  const root = openModal({
+    title: 'Upload leads', wide: true,
+    body: `<div id="upStep1">
+        <label class="field"><span>Excel or CSV file</span><input type="file" id="upFile" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
+        <p class="hint">First row = column names. Columns you don't map to Name / Mobile / Alt mobile / Email are kept on the lead (Policy Expiry Date, Vehicle Number, Sum Insured, …) and show as pills in the app.</p>
+      </div>
+      <div id="upStep2" hidden></div>
+      <p class="error" id="upErr" hidden></p>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="upGo" disabled>Import</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  const err = (m) => { const e = $('#upErr'); e.textContent = m || ''; e.hidden = !m; };
+
+  $('#upFile').onchange = async (ev) => {
+    err('');
+    const file = ev.target.files[0];
+    if (!file) return;
+    $('#upStep2').hidden = false; $('#upStep2').innerHTML = '<div class="empty"><span class="spin"></span> Reading the file…</div>';
+    try {
+      sheet = await readSheet(file);
+      mapping = guessMapping(sheet.headers);
+      drawStep2(file.name);
+    } catch (e) { $('#upStep2').innerHTML = ''; err(e.message); }
+  };
+
+  function drawStep2(name) {
+    const opts = [['custom', 'Keep as extra column'], ['contact_name', 'Name'], ['primary_phone', 'Mobile number'], ['alt_phone', 'Alt mobile'], ['email', 'Email'], ['skip', 'Don\'t import']];
+    $('#upStep2').innerHTML = `
+      <p style="margin:0 0 8px"><b>${esc(name)}</b> · ${sheet.rows.length.toLocaleString()} row${sheet.rows.length === 1 ? '' : 's'}</p>
+      <div class="table-wrap card" style="box-shadow:none;margin-bottom:12px"><table class="map-table"><thead><tr><th>Column in file</th><th>Use as</th><th>First value</th></tr></thead><tbody>
+        ${sheet.headers.map((h, i) => `<tr><td><b>${esc(h)}</b></td><td><select data-map="${i}">${opts.map(([v, l]) => `<option value="${v}" ${mapping[i] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td><td class="preview">${esc(sheet.rows[0][i])}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="form-row">
+        <label class="field"><span>Campaign</span><select id="upCamp"><option value="">No campaign</option>${campaigns.filter((c) => c.status !== 'Completed').map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="__new">+ New campaign…</option></select></label>
+        <label class="field" id="upNewWrap" hidden><span>New campaign name</span><input type="text" id="upNewCamp" value="${esc(name.replace(/\.[^.]+$/, ''))}"></label>
+      </div>
+      <div style="font-weight:700;margin:6px 0 4px">Share the new leads between</div>
+      <p class="hint" style="margin:0 0 6px">In proportion to each person's calls per day, spread through the file. Untick everyone to leave them unassigned.</p>
+      <div id="upPeople" style="columns:2 220px">${people.map((p) => `<label class="check" style="break-inside:avoid"><input type="checkbox" value="${esc(p.id)}" checked><span>${esc(p.name)} <span class="muted small">· ${Number(p.daily_call_capacity || 0)}/day</span></span></label>`).join('') || '<p class="muted">No active telecallers.</p>'}</div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="upMove" checked><span>Numbers already in the system: move them into this campaign and give them to the person above. Untick to only reopen them where they are.</span></label>
+      <div class="notice brand small" style="margin-top:10px"><div class="grow">Matching uses the last 10 digits across every campaign. Existing leads tagged <b>DND</b> or <b>Death</b> are never touched; other existing leads are merged and reopened (status back to Uncontacted, new columns added).</div></div>
+      <div id="upProgress" hidden><div class="progress"><div></div></div><p class="muted small" id="upProgressText"></p></div>`;
+    $$('[data-map]').forEach((s) => { s.onchange = () => { mapping[Number(s.dataset.map)] = s.value; validate(); }; });
+    $('#upCamp').onchange = () => { $('#upNewWrap').hidden = $('#upCamp').value !== '__new'; };
+    validate();
+  }
+
+  function validate() {
+    const phones = mapping.filter((m) => m === 'primary_phone').length;
+    err(phones === 1 ? '' : phones === 0 ? 'Pick which column is the mobile number.' : 'Only one column can be the mobile number.');
+    ['contact_name', 'alt_phone', 'email'].forEach((f) => { if (mapping.filter((m) => m === f).length > 1) err(`Only one column can be ${f.replace('_', ' ')}.`); });
+    $('#upGo').disabled = !!$('#upErr').textContent;
+  }
+
+  $('#upGo').onclick = () => busy($('#upGo'), async () => {
+    err('');
+    try {
+      // build rows, dropping numbers repeated inside the file
+      const seen = new Set(); let repeated = 0, invalid = 0;
+      const leads = [];
+      for (const row of sheet.rows) {
+        const lead = { custom_fields: {} };
+        mapping.forEach((m, i) => {
+          const v = row[i];
+          if (m === 'skip' || v === '') return;
+          if (m === 'custom') lead.custom_fields[sheet.headers[i]] = v;
+          else lead[m] = v;
+        });
+        const key = last10(lead.primary_phone);
+        if (key.length !== 10) { invalid++; continue; }
+        if (seen.has(key)) { repeated++; continue; }
+        seen.add(key);
+        leads.push(lead);
+      }
+      if (!leads.length) { err('No rows with a 10-digit mobile number.'); return; }
+      // campaign
+      let campaignId = $('#upCamp').value || null;
+      if (campaignId === '__new') {
+        const nm = $('#upNewCamp').value.trim();
+        if (!nm) { err('Enter a name for the new campaign.'); return; }
+        campaignId = await admin('admin_campaign_save', { p_id: null, p_name: nm, p_priority: 'Medium', p_status: 'Active' });
+        campaigns = (await select('campaigns', 'select=*&order=created_at.desc')).rows;
+      }
+      // assignment
+      const chosen = $$('#upPeople input:checked').map((i) => people.find((p) => p.id === i.value)).filter(Boolean);
+      const who = splitAssignees(chosen, leads.length);
+      leads.forEach((l, i) => { if (who[i]) l.assigned_to = who[i]; });
+      // send in batches of 500
+      $('#upProgress').hidden = false;
+      const bar = $('#upProgress .progress div');
+      const sum = { created: 0, merged: 0, skipped: 0, invalid: 0 };
+      for (let i = 0; i < leads.length; i += 500) {
+        const res = await admin('admin_import_leads', { p_campaign: campaignId, p_rows: leads.slice(i, i + 500), p_move: $('#upMove').checked });
+        Object.keys(sum).forEach((k) => { sum[k] += Number(res[k] || 0); });
+        const done = Math.min(leads.length, i + 500);
+        bar.style.width = `${Math.round((done / leads.length) * 100)}%`;
+        $('#upProgressText').textContent = `${done.toLocaleString()} of ${leads.length.toLocaleString()} sent…`;
+      }
+      sum.invalid += invalid;
+      closeModal();
+      leadState.campaign = campaignId || ''; leadState.page = 0; leadState.selected.clear();
+      renderLeads();
+      $('#importBanner').innerHTML = `<div class="notice green"><div class="grow"><b>${sum.created.toLocaleString()} Created, ${sum.merged.toLocaleString()} Merged &amp; Reopened, ${sum.skipped.toLocaleString()} Skipped (DND/Death)</b>${sum.invalid ? ` · ${sum.invalid} without a 10-digit number` : ''}${repeated ? ` · ${repeated} repeated in the file` : ''}</div><button class="x" type="button" aria-label="Dismiss" id="impX">×</button></div>`;
+      $('#impX').onclick = () => { $('#importBanner').innerHTML = ''; };
+    } catch (e) { err(e.message); }
+  });
+}
+
+// ============================================================================
+// TEMPLATES, CAMPAIGNS, SETTINGS
+// ============================================================================
+async function renderSetup() {
+  const root = $('#tab-setup');
+  root.innerHTML = `<div class="section-head"><h2>Templates &amp; campaigns</h2></div>
+    <div class="grid2">
+      <div class="card"><div class="card-head"><h3>WhatsApp templates</h3><button class="btn sm" type="button" id="tplAdd">+ Add</button></div><div id="tplList"></div></div>
+      <div style="display:grid;gap:16px">
+        <div class="card"><div class="card-head"><h3>Campaigns</h3><button class="btn sm" type="button" id="campAdd">+ Add</button></div><div id="campList"></div></div>
+        <div class="card"><div class="card-head"><h3>Team settings</h3></div><form class="pad" id="setForm"></form></div>
+      </div>
+    </div>`;
+  $('#tplAdd').onclick = () => templateModal(null);
+  $('#campAdd').onclick = () => campaignModal(null);
+  try {
+    const [tpl, camp, set] = await Promise.all([
+      select('whatsapp_templates', 'select=*&order=title.asc'),
+      select('campaigns', 'select=*&order=created_at.desc'),
+      select('app_settings', 'select=*&id=eq.1'),
+    ]);
+    templates = tpl.rows; campaigns = camp.rows; settings = set.rows[0] || {};
+  } catch (e) { if (session) toast(e.message, true); }
+  drawTemplates(); drawCampaigns(); drawSettings();
+}
+
+function drawTemplates() {
+  $('#tplList').innerHTML = templates.length ? templates.map((t) => `<div class="list-item"><div class="grow"><b>${esc(t.title)}</b><div class="clamp">${esc(t.message_body)}</div></div>
+    <div class="actions"><button class="linkbtn" type="button" data-tedit="${esc(t.id)}">Edit</button><button class="linkbtn red" type="button" data-tdel="${esc(t.id)}">Delete</button></div></div>`).join('')
+    : '<div class="empty">No templates yet.</div>';
+  const byId = Object.fromEntries(templates.map((t) => [t.id, t]));
+  $$('[data-tedit]').forEach((b) => { b.onclick = () => templateModal(byId[b.dataset.tedit]); });
+  $$('[data-tdel]').forEach((b) => {
+    b.onclick = async () => {
+      const t = byId[b.dataset.tdel];
+      if (!(await confirmModal('Delete template', `Delete "${t.title}"? Telecallers won't see it in the app any more.`, 'Delete', true))) return;
+      try { await admin('admin_template_delete', { p_id: t.id }); toast('Template deleted'); renderSetup(); } catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+function templateModal(t) {
+  const root = openModal({
+    title: t ? 'Edit template' : 'New WhatsApp template', wide: true,
+    body: `<form id="tplForm">
+      <label class="field"><span>Title</span><input type="text" name="title" required value="${esc(t?.title || '')}" placeholder="e.g. Renewal reminder"></label>
+      <label class="field"><span>Message</span><textarea name="body" required rows="7">${esc(t?.message_body || '')}</textarea>
+        <div class="hint">Fill-ins the app replaces: <code>{{name}}</code>, <code>{{phone}}</code>, <code>{{agent_name}}</code>, and any extra Excel column, e.g. <code>{{Policy Expiry Date}}</code> or <code>{{Vehicle Number}}</code>.</div></label>
+      <p class="error" id="tplErr" hidden></p></form>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="tplSave">Save</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  $('#tplSave').onclick = () => busy($('#tplSave'), async () => {
+    const f = $('#tplForm');
+    try {
+      await admin('admin_template_save', { p_id: t?.id || null, p_title: f.title.value, p_body: f.body.value });
+      closeModal(); toast('Template saved'); renderSetup();
+    } catch (e) { const er = $('#tplErr'); er.textContent = e.message; er.hidden = false; }
+  });
+}
+
+function drawCampaigns() {
+  const cls = { Active: 'green', Paused: 'amber', Completed: 'grey' };
+  $('#campList').innerHTML = campaigns.length ? campaigns.map((c) => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b>
+      <div class="small muted" style="margin-top:3px"><span class="chip ${cls[c.status] || 'grey'} nodot">${esc(c.status || 'Active')}</span> <span class="chip grey nodot">${esc(c.priority || 'Medium')} priority</span> <span data-ccount="${esc(c.id)}"></span></div></div>
+      <div class="actions"><button class="linkbtn" type="button" data-cedit="${esc(c.id)}">Edit</button></div></div>`).join('')
+    : '<div class="empty">No campaigns yet.</div>';
+  const byId = Object.fromEntries(campaigns.map((c) => [c.id, c]));
+  $$('[data-cedit]').forEach((b) => { b.onclick = () => campaignModal(byId[b.dataset.cedit]); });
+  campaigns.forEach(async (c) => {
+    try {
+      const { total } = await select('leads', `select=id&campaign_id=eq.${c.id}&limit=1`, { count: true });
+      const el = $(`[data-ccount="${c.id}"]`); if (el) el.textContent = `· ${Number(total || 0).toLocaleString()} leads`;
+    } catch (_) {}
+  });
+}
+
+function campaignModal(c) {
+  const root = openModal({
+    title: c ? 'Edit campaign' : 'New campaign',
+    body: `<form id="campForm">
+      <label class="field"><span>Name</span><input type="text" name="name" required value="${esc(c?.name || '')}"></label>
+      <div class="form-row">
+        <label class="field"><span>Priority</span><select name="priority">${['High', 'Medium', 'Low'].map((p) => `<option ${(c?.priority || 'Medium') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+        <label class="field"><span>Status</span><select name="status">${['Active', 'Paused', 'Completed'].map((p) => `<option ${(c?.status || 'Active') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+      </div>
+      <p class="hint">Tip: a campaign named exactly <b>Incoming calls</b> collects the new customers telecallers save from calls in the app.</p>
+      <p class="error" id="campErr" hidden></p></form>`,
+    foot: `<button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" id="campSave">Save</button>`,
+  });
+  $('[data-cancel]', root).onclick = closeModal;
+  const save = () => busy($('#campSave'), async () => {
+    const f = $('#campForm');
+    try {
+      await admin('admin_campaign_save', { p_id: c?.id || null, p_name: f.name.value, p_priority: f.priority.value, p_status: f.status.value });
+      closeModal(); toast('Campaign saved'); renderSetup();
+    } catch (e) { const er = $('#campErr'); er.textContent = e.message; er.hidden = false; }
+  });
+  $('#campSave').onclick = save;
+  $('#campForm').onsubmit = (e) => { e.preventDefault(); save(); };
+}
+
+function drawSettings() {
+  const s = settings;
+  $('#setForm').innerHTML = `
+    <div class="form-row">
+      <label class="field"><span>Idle alert after (minutes)</span><input type="number" name="idle" min="1" max="240" value="${esc(s.idle_threshold_minutes ?? 15)}"></label>
+      <label class="field"><span>Talk-time goal per day (minutes)</span><input type="number" name="talk" min="0" max="720" value="${esc(s.daily_talk_time_goal_minutes ?? 120)}"></label>
+    </div>
+    <div class="form-row">
+      <label class="field"><span>Work starts</span><input type="time" name="start" value="${esc(s.work_start_time || '09:30')}"></label>
+      <label class="field"><span>Work ends</span><input type="time" name="end" value="${esc(s.work_end_time || '18:00')}"></label>
+    </div>
+    <button class="btn" type="submit" id="setSave">Save settings</button>`;
+  $('#setForm').onsubmit = (e) => {
+    e.preventDefault();
+    const f = $('#setForm');
+    busy($('#setSave'), async () => {
+      try {
+        await admin('admin_settings_save', { p_settings: { idle_threshold_minutes: f.idle.value, daily_talk_time_goal_minutes: f.talk.value, work_start_time: f.start.value, work_end_time: f.end.value } });
+        toast('Settings saved');
+        settings = (await select('app_settings', 'select=*&id=eq.1')).rows[0] || settings;
+      } catch (err) { toast(err.message, true); }
+    });
+  };
+}
+
+// ---------------------------------------------------------------- start
+if (session && session.token) startApp(); else showLogin();
+</script>
+</body>
+</html>
