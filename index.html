@@ -763,7 +763,7 @@ function staffModal(s) {
       </div>` : ''}
       ${attendanceReady() ? `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
         <div style="font-weight:700">JMJ attendance sheet</div>
-        <label class="check"><input type="checkbox" name="attOn" ${(s ? s.attendance_sheet : true) ? 'checked' : ''}><span>Mark them <b>Check In</b> on the attendance sheet the first time they work each day in the app (8 AM – 9 PM)</span></label>
+        <label class="check"><input type="checkbox" name="attOn" ${(s ? s.attendance_sheet : true) ? 'checked' : ''}><span>Mark them <b>Check In</b> on the attendance sheet the first time they work each day in the app (8 AM – 8 PM). Anyone still checked in at 8 PM is checked out automatically.</span></label>
         <label class="field" style="margin-top:6px"><span>Name on the sheet</span><input type="text" name="attName" maxlength="60" value="${esc(s && s.attendance_custom ? s.attendance_name : '')}" placeholder="${esc(s ? s.attendance_name : 'Their first name')}">
           <div class="hint">Leave empty to use their first name. It must match the name used on the check-in form, so each person is counted once for attendance and website leads.</div></label>
       </div>` : ''}
